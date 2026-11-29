@@ -82,7 +82,19 @@ async def sync_closing_doc_to_source_and_legal(
     inv_status_enum = InvoiceStatusEnum(record.invoice_status.value) if record.invoice_status else None
 
     # 1. Upsert forms.closing_documents
+    # Try by ID first, then fallback to unique constraint (branch_id, kind, doc_number)
     existing = (await db.execute(select(ClosingDocument).where(ClosingDocument.id == record.id))).scalar_one_or_none()
+    if not existing:
+        existing = (
+            await db.execute(
+                select(ClosingDocument).where(
+                    ClosingDocument.branch_id == record.branch_id,
+                    ClosingDocument.kind == kind_enum,
+                    ClosingDocument.doc_number == record.number,
+                )
+            )
+        ).scalar_one_or_none()
+
     if existing:
         existing.doc_number = record.number
         existing.doc_date = record.date

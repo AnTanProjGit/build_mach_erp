@@ -334,6 +334,7 @@ async def save_overhead_details(
         raise HTTPException(status_code=404, detail="Статья расхода не найдена")
 
     await db.execute(delete(BranchOverheadDetail).where(BranchOverheadDetail.overhead_item_id == item_id))
+    await db.flush()  # Clear identity map after delete
     for r in rows:
         db.add(
             BranchOverheadDetail(
