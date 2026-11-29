@@ -1003,6 +1003,15 @@ INSERT INTO rag.retrieval_logs (branch_id, agent_type, query_text, top_k, matche
 -- ----------------------------------------------------------------------------
 -- 12. ПОЛЬЗОВАТЕЛИ (7), RBAC, НАСТРОЙКИ АДМИНА И РЕЕСТР 56 ТАБЛИЦ (meta)
 -- ----------------------------------------------------------------------------
+-- ⚠️ ВНИМАНИЕ: Все пользователи имеют ОДИН шаблонный hash пароля.
+-- Для установки реальных паролей используйте:
+--   POST /api/v1/auth/bootstrap-password
+--   Body: { "email": "admin@specialtech.ru", "new_password": "YourSecurePassword123!", "setup_token": "<BOOTSTRAP_SETUP_TOKEN from .env>" }
+-- Или через curl:
+--   curl -X POST http://localhost:8000/api/v1/auth/bootstrap-password \
+--     -H "Content-Type: application/json" \
+--     -d '{"email":"admin@specialtech.ru","new_password":"AdminPass123!","setup_token":"super-secret-bootstrap-token-change-me"}'
+-- ----------------------------------------------------------------------------
 INSERT INTO meta.users (id, branch_id, email, hashed_password, full_name, role, phone) VALUES
     ('a0000000-0000-0000-0000-000000000001', 'branch-hq', 'admin@specialtech.ru', '$2b$12$e80yq9k4k4GqVnN5L7uNqeO6W9Jb8F9l.Nn7S1x1Z6e9w8f0d7e6u', 'Михаил Семенов (Администратор)', 'admin', '+7 (999) 111-22-33'),
     ('a0000000-0000-0000-0000-000000000002', NULL, 'director@specialtech.ru', '$2b$12$e80yq9k4k4GqVnN5L7uNqeO6W9Jb8F9l.Nn7S1x1Z6e9w8f0d7e6u', 'Воронов И. В. (Руководитель / Директор)', 'top_manager', '+7 (999) 222-33-44'),

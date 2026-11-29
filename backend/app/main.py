@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import logging
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,8 +11,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.router import api_v1_router
 from app.core.config import get_settings
 from app.core.database import engine, get_db
+from app.middleware.logging import setup_logging
+from app.middleware.request_id import RequestIdMiddleware
+from app.middleware.rate_limit import RateLimitMiddleware
 
 settings = get_settings()
+
+# Configure structured logging
+setup_logging("INFO" if settings.app_env == "production" else "DEBUG")
+logger = logging.getLogger("app.main")
 
 
 @asynccontextmanager
@@ -36,23 +44,43 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type", "X-Requested-With"],
 )
 
+# Production middleware (order matters: outer to inner)
+app.add_middleware(RequestIdMiddleware)
+app.add_middleware(RateLimitMiddleware, rate_limit=100, rate_window=60)
+
 app.include_router(api_v1_router)
 app.mount("/uploads", StaticFiles(directory=str(settings.upload_path)), name="uploads")
 
 
 @app.get("/api/v1/health", tags=["Health"])
 async def health_check(db: AsyncSession = Depends(get_db)) -> dict:
+    """Liveness probe — просто проверяет, жив ли процесс."""
+    return {
+        "status": "ok",
+        "service": settings.app_name,
+        "version": settings.app_version,
+    }
+
+
+@app.get("/api/v1/health/ready", tags=["Health"])
+async def readiness_check(db: AsyncSession = Depends(get_db)) -> dict:
+    """Readiness probe — проверяет все критичные зависимости."""
+    checks = {}
+
+    # 1. PostgreSQL
     db_ok = False
     try:
         res = await db.execute(text("SELECT 1"))
         db_ok = res.scalar_one() == 1
     except Exception:
         db_ok = False
+    checks["database"] = "ok" if db_ok else "error"
+
+    # Итоговый статус
+    all_ok = all(v == "ok" for v in checks.values())
     return {
-        "status": "ok" if db_ok else "degraded",
-        "service": settings.app_name,
-        "version": settings.app_version,
-        "database": "connected" if db_ok else "unreachable",
+        "status": "ok" if all_ok else "degraded",
+        "checks": checks,
     }
 
 

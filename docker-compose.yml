@@ -1,0 +1,117 @@
+# =============================================================================
+# SpecialTech AI ERP — Docker Compose (PostgreSQL 17 + pgvector + Redis)
+# =============================================================================
+# Запуск:
+#   docker compose up -d
+#
+# Остановить:
+#   docker compose down
+#
+# Пересоздать с миграциями:
+#   docker compose up -d --build
+#   cd backend && python -m alembic upgrade head
+#   psql -h localhost -U postgres -d buildingmachinedb -f ../db/schema.sql
+#   psql -h localhost -U postgres -d buildingmachinedb -f ../db/data_migration.sql
+# =============================================================================
+
+services:
+  # ──────────────────────────────────────────────────────────────────────────
+  # PostgreSQL 17 + pgvector
+  # ──────────────────────────────────────────────────────────────────────────
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: st-erp-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: buildingmachinedb
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Начальная схема (раскомментировать после первого запуска)
+      # - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      # - ./db/data_migration.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d buildingmachinedb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - st-erp-net
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Redis (для future Celery/ARQ воркеров и кэширования)
+  # ──────────────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: st-erp-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - st-erp-net
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # FastAPI Backend
+  # ──────────────────────────────────────────────────────────────────────────
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: st-erp-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/buildingmachinedb
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - uploads_data:/app/uploads
+    networks:
+      - st-erp-net
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Nginx Frontend (production mode)
+  # ──────────────────────────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: st-erp-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - st-erp-net
+
+volumes:
+  pgdata:
+    driver: local
+  redis_data:
+    driver: local
+  uploads_data:
+    driver: local
+
+networks:
+  st-erp-net:
+    driver: bridge
