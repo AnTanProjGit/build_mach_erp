@@ -25,10 +25,11 @@ depends_on = None
 
 def _read_schema_sql() -> str:
     """Read db/schema.sql relative to this migration file."""
-    project_root = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-    )
-    schema_path = os.path.join(project_root, 'db', 'schema.sql')
+    # Always use the absolute path from /app (Docker) or project root (dev)
+    migration_file = os.path.abspath(__file__)
+    # /app/alembic/versions/0001_initial.py → /app/db/schema.sql
+    schema_path = os.path.join(os.path.dirname(migration_file), '..', '..', 'db', 'schema.sql')
+    schema_path = os.path.normpath(schema_path)
     with open(schema_path, 'r', encoding='utf-8') as f:
         return f.read()
 

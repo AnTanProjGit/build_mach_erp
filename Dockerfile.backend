@@ -1,12 +1,6 @@
 # =============================================================================
 # SpecialTech AI ERP — Backend Dockerfile (multi-stage)
 # =============================================================================
-# Сборка:
-#   docker build -t specialtech-erp-backend -f Dockerfile.backend .
-#
-# Запуск:
-#   docker run -p 8000:8000 --env-file .env specialtech-erp-backend
-# =============================================================================
 
 # ── Stage 1: Build ─────────────────────────────────────────────────────────
 FROM python:3.12-slim AS builder
@@ -24,7 +18,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Python зависимости
+# Создаём venv и устанавливаем зависимости ВНУТРИ него
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
 COPY backend/requirements.txt .
 RUN pip install --upgrade pip && pip install -r requirements.txt
 
@@ -33,18 +30,19 @@ FROM python:3.12-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PATH="/venv/bin:$PATH"
+    PATH="/opt/venv/bin:$PATH"
 
 WORKDIR /app
 
-# Копируем venv из builder
-COPY --from=builder /usr/local/lib/python3.12/site-packages /venv/lib/python3.12/site-packages
-COPY --from=builder /usr/local/bin /venv/bin
+# Копируем venv из builder (вместе с бинарниками uvicorn, alembic и т.д.)
+COPY --from=builder /opt/venv /opt/venv
 
 # Копируем код
 COPY backend/app /app/app
 COPY backend/alembic.ini /app/alembic.ini
 COPY backend/alembic /app/alembic
+COPY scripts /app/scripts
+COPY db /app/db
 
 # Создаём директории
 RUN mkdir -p /app/uploads /app/data
