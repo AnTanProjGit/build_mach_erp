@@ -143,6 +143,19 @@ export default function App() {
     useState<StatusNotificationSettings>(DEFAULT_STATUS_NOTIFICATION_SETTINGS);
   const [statusNotifications, setStatusNotifications] = useState<StatusNotificationItem[]>([]);
   const [shiftReports, setShiftReports] = useState<ShiftReport[]>([]);
+
+  // Listen for dashboard refresh events
+  useEffect(() => {
+    const handleRefresh = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail?.shiftReports) {
+        setShiftReports(detail.shiftReports);
+      }
+    };
+    window.addEventListener('dashboard:refresh', handleRefresh);
+    return () => window.removeEventListener('dashboard:refresh', handleRefresh);
+  }, []);
+
   const [anomalies, setAnomalies] = useState<AnomalyAlert[]>([]);
   const [docs, setDocs] = useState<KnowledgeDoc[]>([]);
   const [legalDocuments, setLegalDocuments] = useState<LegalDocument[]>([]);

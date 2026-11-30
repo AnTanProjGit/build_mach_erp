@@ -94,6 +94,13 @@ export function setOnUnauthorized(cb: (() => void) | null): void {
   unauthorizedHandler = cb;
 }
 
+// Clear persisted session when API returns 401
+function clearPersistedSession(): void {
+  try {
+    localStorage.removeItem('st_auth_session');
+  } catch { /* ignore */ }
+}
+
 async function tryRefreshSession(): Promise<boolean> {
   if (!inMemorySession?.refreshToken) return false;
   if (refreshInFlight) return refreshInFlight;
@@ -108,6 +115,7 @@ async function tryRefreshSession(): Promise<boolean> {
       });
       if (!res.ok) {
         setAuthSession(null);
+        clearPersistedSession();
         unauthorizedHandler?.();
         return false;
       }
@@ -281,6 +289,14 @@ export const fastApiClient = {
     apiRequest<WorkspaceBootstrapPayload>(
       `/workspace/bootstrap${branchId ? `?branch_id=${encodeURIComponent(branchId)}` : ''}`,
     ),
+
+  refreshWorkspace: (periodStart?: string, periodEnd?: string, branchId?: string) => {
+    const params = new URLSearchParams();
+    if (periodStart) params.set('period_start', periodStart);
+    if (periodEnd) params.set('period_end', periodEnd);
+    if (branchId) params.set('branch_id', branchId);
+    return apiRequest<WorkspaceBootstrapPayload>(`/workspace/refresh${params.toString() ? '?' + params.toString() : ''}`);
+  },
 
   setActiveBranch: (branchId: string) =>
     apiRequest<{ activeBranchId: string }>('/workspace/active-branch', {

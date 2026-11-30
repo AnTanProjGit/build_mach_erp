@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { 
   TrendingUp, 
   AlertTriangle, 
@@ -30,6 +30,7 @@ import {
   computeDirectCostsBreakdown
 } from '../../utils/periodAnalytics';
 import { AllBranchesFinancialTables } from './AllBranchesFinancialTables';
+import { fastApiClient } from '../../services/apiClient';
 
 interface DashboardViewProps {
   equipmentList: Equipment[];
@@ -56,6 +57,38 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onResolveAnomaly,
   onSelectBranch
 }) => {
+  const [isLoading, setIsLoading] = useState(false);
+
+  // Refresh data from API when period changes
+  const refreshData = useCallback(async (periodStart?: string, periodEnd?: string) => {
+    if (!activeBranch) return;
+    setIsLoading(true);
+    try {
+      const data = await fastApiClient.refreshWorkspace(periodStart, periodEnd, activeBranch.id);
+      // Update shiftReports with fresh data from API
+      const newShifts = (data.shiftReports || []).map((s: any) => ({
+        ...s,
+        startHours: Number(s.startHours) || 0,
+        endHours: Number(s.endHours) || 0,
+        workHours: Number(s.workHours) || 0,
+        downtimeHours: Number(s.downtimeHours) || 0,
+        relocationHours: Number(s.relocationHours) || 0,
+        mileageKm: Number(s.mileageKm) || 0,
+        fuelLitersAdded: Number(s.fuelLitersAdded) || 0,
+        fuelHourlyCalculated: Number(s.fuelHourlyCalculated) || 0,
+        paymentAmountRub: Number(s.paymentAmountRub) || 0,
+        subcontractCostRub: Number(s.subcontractCostRub) || 0,
+        calculatedSalary: Number(s.calculatedSalary) || 0,
+      }));
+      // Dispatch custom event so App.tsx can update shiftReports state
+      window.dispatchEvent(new CustomEvent('dashboard:refresh', { detail: { shiftReports: newShifts } }));
+    } catch (err) {
+      console.error('Dashboard refresh failed:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [activeBranch]);
+
   // Aggregate real-time totals ( defensively parse numbers — API may return Decimal as string)
   const totalRevenue = equipmentList.reduce((sum, e) => sum + (Number(e.revenueMonth) || 0), 0);
   const totalDirectCosts = equipmentList.reduce((sum, e) => 
@@ -84,6 +117,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [selectedDate, setSelectedDate] = useState<string>(latestShiftDate);
   const [selectedMonth, setSelectedMonth] = useState<string>(activeDataYearMonth.slice(5, 7) || '11');
   const [selectedYear, setSelectedYear] = useState<string>(activeDataYearMonth.slice(0, 4) || '2026');
+
+  // Refresh data from API when period changes
+  useEffect(() => {
+    if (rankingPeriodMode === 'date') {
+      refreshData(selectedDate, selectedDate);
+    } else {
+      const monthCode = selectedMonth === 'all' ? '01' : selectedMonth;
+      refreshData(`${selectedYear}-${monthCode}-01`, `${selectedYear}-${monthCode}-31`);
+    }
+  }, [selectedDate, selectedYear, selectedMonth, rankingPeriodMode, refreshData]);
 
   const selectedYearMonth = `${selectedYear}-${selectedMonth}`;
 
@@ -753,6 +796,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         ? `За ${selectedYear} год (все месяцы)`
                         : `За месяц: ${selectedMonthLabel} ${selectedYear}`}
                   </span>
+                  <button
+                    onClick={() => refreshData(
+                      rankingPeriodMode === 'date' ? selectedDate : undefined,
+                      rankingPeriodMode === 'date' ? selectedDate : undefined,
+                    )}
+                    disabled={isLoading}
+                    className="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/20 transition disabled:opacity-50"
+                    title="Обновить данные из БД"
+                  >
+                    {isLoading ? '⏳' : '🔄'} Обновить
+                  </button>
                 </div>
                 <p className="text-[14px] text-slate-400">
                   {rankingPeriodMode === 'date'
