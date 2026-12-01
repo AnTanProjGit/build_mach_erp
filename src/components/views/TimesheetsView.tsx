@@ -34,9 +34,16 @@ interface TimesheetsViewProps {
   onAddDriver?: (driver: DriverProfile) => void;
 }
 
-const TIMESHEET_DAYS = Array.from({ length: 15 }, (_, idx) =>
-  String(idx + 1).padStart(2, '0')
-);
+const getDaysInMonth = (year: number, month: number) => {
+  return Array.from({ length: new Date(year, month, 0).getDate() }, (_, idx) =>
+    String(idx + 1).padStart(2, '0')
+  );
+};
+
+const now = new Date();
+const CURRENT_YEAR = now.getFullYear();
+const CURRENT_MONTH = now.getMonth() + 1;
+const TIMESHEET_DAYS = getDaysInMonth(CURRENT_YEAR, CURRENT_MONTH);
 
 const DAY_CODE_SEQUENCE: TimesheetDayCode[] = ['Я', 'Н', 'В', 'Б', 'О'];
 
@@ -262,7 +269,7 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
         </div>
 
         <div className="p-4 bg-slate-900 rounded-xl border border-slate-800">
-          <span className="text-[11px] text-slate-400 block">План / факт по табелю (15 дн.)</span>
+          <span className="text-[11px] text-slate-400 block">План / факт по табелю ({TIMESHEET_DAYS.length} дн.)</span>
           <span className="text-xl font-bold text-amber-400 num-mono">{totalRosterHours} ч</span>
           <span className="text-xs text-slate-400 block mt-0.5">
             Машинистов в табеле: {drivers.length} чел.
@@ -696,18 +703,17 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
               <table className="w-full text-left text-xs border-collapse">
                 <thead className="text-[11px] uppercase tracking-wider text-slate-400 bg-slate-950/70 border-b border-slate-800">
                   <tr>
-                    <th className="py-2.5 px-3 min-w-[165px]">Машинист (ФИО)</th>
-                    <th className="py-2.5 px-2.5 min-w-[140px]">Телефон (MAX)</th>
-                    <th className="py-2.5 px-2 min-w-[78px]">Карта</th>
-                    <th className="py-2.5 px-2.5 min-w-[170px]">Техника</th>
-                    <th className="py-2.5 px-2.5 min-w-[115px]">Смена</th>
+                    <th className="py-2 px-2 min-w-[100px]">Машинист</th>
+                    <th className="py-2 px-1 min-w-[30px]">📞</th>
+                    <th className="py-2 px-1 min-w-[50px]">Техника</th>
+                    <th className="py-2 px-1 min-w-[30px] text-center">СМЕНА</th>
                     {TIMESHEET_DAYS.map(day => (
-                      <th key={day} className="py-2.5 px-1 text-center font-mono w-7">
+                      <th key={day} className="py-2 px-0.5 text-center font-mono w-5">
                         {day}
                       </th>
                     ))}
-                    <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Итого</th>
-                    <th className="py-2.5 px-3 text-right whitespace-nowrap">Статус</th>
+                    <th className="py-2 px-1 text-right whitespace-nowrap">Итого</th>
+                    <th className="py-2 px-2 text-right whitespace-nowrap">Статус</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/80">
@@ -724,62 +730,36 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
 
                     return (
                       <tr key={drv.id} className="hover:bg-slate-800/40 transition">
-                        <td className="py-2 px-3">
+                        <td className="py-1 px-2">
                           <input
                             type="text"
                             value={drv.name}
                             onChange={(e) =>
                               onUpdateDriver?.({ ...drv, name: e.target.value })
                             }
-                            className="w-full bg-slate-950 border border-slate-800 focus:border-amber-500 rounded px-2 py-1 text-slate-100 font-medium focus:outline-none"
+                            className="w-full bg-transparent border-none text-slate-100 font-medium focus:outline-none text-[11px]"
                           />
                         </td>
-                        <td className="py-2 px-2.5">
-                          <input
-                            type="tel"
-                            value={drv.phone}
-                            onChange={(e) =>
-                              onUpdateDriver?.({ ...drv, phone: e.target.value })
-                            }
-                            className="w-full bg-slate-950 border border-slate-800 focus:border-amber-500 rounded px-2 py-1 text-sky-300 font-mono focus:outline-none"
-                          />
-                        </td>
-                        <td className="py-2 px-2">
-                          <input
-                            type="text"
-                            maxLength={4}
-                            placeholder="4819"
-                            value={drv.cardLast4 || ''}
-                            onChange={(e) =>
-                              onUpdateDriver?.({
-                                ...drv,
-                                cardLast4: e.target.value.replace(/\D/g, '').slice(0, 4) || undefined
-                              })
-                            }
-                            className="w-16 bg-slate-950 border border-slate-800 focus:border-amber-500 rounded px-2 py-1 text-amber-300 font-mono focus:outline-none"
-                          />
-                        </td>
-                        <td className="py-2 px-2.5">
-                          <select
-                            value={primaryEqId}
-                            onChange={(e) => {
-                              const selectedId = e.target.value;
-                              onUpdateDriver?.({
-                                ...drv,
-                                assignedEquipmentIds: selectedId ? [selectedId] : []
-                              });
-                            }}
-                            className="w-full bg-slate-950 border border-slate-800 focus:border-amber-500 rounded px-2 py-1 text-slate-200 font-mono text-[11px] focus:outline-none"
+                        <td className="py-1 px-1">
+                          <a
+                            href={`tel:${drv.phone.replace(/\D/g, '')}`}
+                            className="inline-flex items-center justify-center w-5 h-5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[10px] hover:bg-sky-500/25 cursor-pointer"
+                            title={drv.phone}
                           >
-                            <option value="">Без закрепления</option>
-                            {eqOptions.map(eq => (
-                              <option key={eq.id} value={eq.id}>
-                                [{eq.inventoryNumber}] {eq.name}
-                              </option>
-                            ))}
-                          </select>
+                            📞
+                          </a>
                         </td>
-                        <td className="py-2 px-2.5">
+                        <td className="py-1 px-1">
+                          <div className="text-[10px] font-mono text-slate-200 truncate">
+                            {primaryEqId
+                              ? (() => {
+                                  const eq = equipmentList.find(e => e.id === primaryEqId);
+                                  return eq ? `[${eq.inventoryNumber}]` : '—';
+                                })()
+                              : '—'}
+                          </div>
+                        </td>
+                        <td className="py-1 px-1">
                           <select
                             value={drv.shiftRoster}
                             onChange={(e) =>
@@ -788,22 +768,22 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
                                 shiftRoster: e.target.value as DriverShiftRoster
                               })
                             }
-                            className="w-full bg-slate-950 border border-slate-800 focus:border-amber-500 rounded px-2 py-1 text-slate-200 text-[11px] focus:outline-none"
+                            className="w-full bg-transparent border-none text-slate-200 text-[11px] focus:outline-none text-center font-bold"
                           >
-                            <option value="shift_1">Смена 1 (день)</option>
-                            <option value="shift_2">Смена 2 (ночь)</option>
+                            <option value="shift_1">1</option>
+                            <option value="shift_2">2</option>
                           </select>
                         </td>
 
                         {TIMESHEET_DAYS.map(day => {
                           const code = daysMap[day];
                           return (
-                            <td key={day} className="py-2 px-0.5 text-center">
+                            <td key={day} className="py-1 px-0.5 text-center">
                               <button
                                 type="button"
                                 onClick={() => handleCycleDayCode(drv, day)}
                                 title={`${day} число: ${DAY_CODE_META[code].label}. Нажмите для смены отметки.`}
-                                className={`w-6 h-6 rounded border font-mono text-[11px] font-bold transition cursor-pointer ${DAY_CODE_META[code].pillClass}`}
+                                className={`w-5 h-5 rounded border font-mono text-[10px] font-bold transition cursor-pointer ${DAY_CODE_META[code].pillClass}`}
                               >
                                 {code}
                               </button>
@@ -811,16 +791,16 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
                           );
                         })}
 
-                        <td className="py-2 px-2.5 text-right whitespace-nowrap">
-                          <span className="font-mono font-bold text-white num-mono">
+                        <td className="py-1 px-1 text-right whitespace-nowrap">
+                          <span className="font-mono font-bold text-white text-[11px] num-mono">
                             {workShiftsCount} см
                           </span>
-                          <span className="block text-[11px] text-emerald-400 font-mono num-mono">
+                          <span className="block text-[9px] text-emerald-400 font-mono num-mono">
                             {workHoursTotal} ч
                           </span>
                         </td>
 
-                        <td className="py-2 px-3 text-right whitespace-nowrap">
+                        <td className="py-1 px-2 text-right whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() =>
@@ -843,7 +823,7 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
                   })}
                   {filteredDrivers.length === 0 && (
                     <tr>
-                      <td colSpan={22} className="py-8 text-center text-slate-500">
+                      <td colSpan={TIMESHEET_DAYS.length + 7} className="py-8 text-center text-slate-500">
                         По текущему фильтру машинисты не найдены.
                       </td>
                     </tr>
