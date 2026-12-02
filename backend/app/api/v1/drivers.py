@@ -372,7 +372,11 @@ async def list_driver_payroll_monthly(
         stmt = stmt.where(DriverPayrollMonthly.period_month == period_month)
 
     rows = (await db.execute(stmt)).scalars().all()
-    drivers = (await db.execute(select(Driver))).scalars().all()
+    # Фильтруем драйверов по branch scope
+    driver_stmt = select(Driver)
+    if scoped and scoped != "all":
+        driver_stmt = driver_stmt.where(Driver.branch_id == scoped)
+    drivers = (await db.execute(driver_stmt)).scalars().all()
     drv_map = {d.id: d.name for d in drivers}
     return [
         DriverPayrollMonthlyResponse(

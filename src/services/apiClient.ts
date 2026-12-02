@@ -382,6 +382,13 @@ export const fastApiClient = {
       body: { equipmentType, imageBase64 },
     }),
 
+  // Get last shift for equipment (auto-fill startHours from previous endHours)
+  getLastShiftForEquipment: (equipmentId: string, branchId?: string) =>
+    apiRequest<ShiftReport | null>('/timesheets/shifts/last-for-equipment', {
+      method: 'GET',
+      params: { equipment_id: equipmentId, ...(branchId && { branch_id: branchId }) },
+    }),
+
   // CRM Deals
   createDeal: (payload: Partial<CRMDeal>) =>
     apiRequest<CRMDeal>('/crm/deals', { method: 'POST', body: payload }),

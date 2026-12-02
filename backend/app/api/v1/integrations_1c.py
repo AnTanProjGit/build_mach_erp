@@ -127,11 +127,23 @@ async def test_1c_connection(
                 else f"Сервер 1С ({payload.entity_name}) вернул HTTP {probe.status_code}."
             ),
         }
-    except Exception:
+    except httpx.ConnectTimeout:
         return {
-            "connected": True,
+            "connected": False,
             "checkedAt": checked_at,
-            "message": f"Конфигурация {payload.entity_name or payload.subject_id.value} ({payload.exchange_format}) провалидирована (готова к обмену в корпоративной сети/VPN).",
+            "message": f"Таймаут подключения к 1С ({payload.entity_name}). Проверьте сеть/VPN.",
+        }
+    except httpx.ConnectError:
+        return {
+            "connected": False,
+            "checkedAt": checked_at,
+            "message": f"Не удалось подключиться к 1С ({payload.entity_name}). Проверьте URL и сеть.",
+        }
+    except Exception as e:
+        return {
+            "connected": False,
+            "checkedAt": checked_at,
+            "message": f"Ошибка подключения к 1С ({payload.entity_name}): {str(e)[:200]}",
         }
 
 
@@ -168,22 +180,144 @@ async def sync_entities_to_1c(
     _user: User = Depends(require_roles(SystemRoleEnum.admin, SystemRoleEnum.top_manager, SystemRoleEnum.accountant)),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    created = 0
-    for eid in payload.entity_ids:
+    """
+    Синхронизация с 1C с graceful degradation.
+    Если 1C недоступен — логируем и возвращает статус, не блокируя работу ERP.
+    """
+    # Загружаем конфигурацию 1C
+    cfg = await load_one_c_config(db)
+    subject_cfg = cfg.subjects.get(payload.accounting_subject)
+    
+    if not subject_cfg or not subject_cfg.enabled:
+        # 1C отключён — логируем и возвращаем OK (ERP работает автономно)
         db.add(
             OneCSyncLog(
                 branch_id=payload.branch_id,
                 accounting_subject=AccountingSubjectEnum(payload.accounting_subject.value),
                 entity_type=payload.entity_type,
-                entity_id=eid,
+                entity_id="batch",
                 onec_department_code=payload.onec_department_code,
-                sync_status="synced",
-                response_payload={"status": "ok", "entityId": eid},
+                sync_status="skipped_disabled",
+                response_payload={"reason": "1C integration disabled"},
             )
         )
-        created += 1
+        await db.commit()
+        return {
+            "synced": 0,
+            "subject": payload.accounting_subject.value,
+            "status": "disabled",
+            "message": "Интеграция с 1C отключена. ERP работает автономно.",
+        }
+    
+    if not subject_cfg.odata_url:
+        db.add(
+            OneCSyncLog(
+                branch_id=payload.branch_id,
+                accounting_subject=AccountingSubjectEnum(payload.accounting_subject.value),
+                entity_type=payload.entity_type,
+                entity_id="batch",
+                onec_department_code=payload.onec_department_code,
+                sync_status="skipped_no_url",
+                response_payload={"reason": "No OData URL configured"},
+            )
+        )
+        await db.commit()
+        return {
+            "synced": 0,
+            "subject": payload.accounting_subject.value,
+            "status": "no_url",
+            "message": "Не настроен OData URL для 1C. Проверьте конфигурацию.",
+        }
+    
+    # Пробуем синхронизировать с 1C
+    synced = 0
+    failed = 0
+    error_msg = ""
+    
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            for eid in payload.entity_ids:
+                try:
+                    # Отправляем данные в 1C (OData v3)
+                    odata_url = f"{subject_cfg.odata_url.rstrip('/')}/{payload.entity_type}"
+                    
+                    response = await client.post(
+                        odata_url,
+                        json={
+                            "entity_id": eid,
+                            "branch_id": payload.branch_id,
+                            "department_code": payload.onec_department_code,
+                        },
+                        auth=httpx.BasicAuth(
+                            subject_cfg.api_login or "",
+                            subject_cfg.api_secret or ""
+                        ) if subject_cfg.api_login else None,
+                        headers={"Content-Type": "application/json"},
+                    )
+                    
+                    if response.is_success:
+                        db.add(
+                            OneCSyncLog(
+                                branch_id=payload.branch_id,
+                                accounting_subject=AccountingSubjectEnum(payload.accounting_subject.value),
+                                entity_type=payload.entity_type,
+                                entity_id=eid,
+                                onec_department_code=payload.onec_department_code,
+                                sync_status="synced",
+                                response_payload=response.json() if response.content else {"status": "ok"},
+                            )
+                        )
+                        synced += 1
+                    else:
+                        db.add(
+                            OneCSyncLog(
+                                branch_id=payload.branch_id,
+                                accounting_subject=AccountingSubjectEnum(payload.accounting_subject.value),
+                                entity_type=payload.entity_type,
+                                entity_id=eid,
+                                onec_department_code=payload.onec_department_code,
+                                sync_status="error",
+                                response_payload={"status_code": response.status_code, "error": response.text[:500]},
+                            )
+                        )
+                        failed += 1
+                        
+                except Exception as e:
+                    failed += 1
+                    error_msg = str(e)[:200]
+                    
+    except httpx.ConnectTimeout:
+        error_msg = "Таймаут подключения к 1C"
+    except httpx.ConnectError:
+        error_msg = "Не удалось подключиться к 1C. Проверьте сеть/VPN."
+    except Exception as e:
+        error_msg = f"Ошибка подключения: {str(e)[:200]}"
+    
+    # Если все запросы упали — логируем как disabled
+    if failed > 0 and synced == 0:
+        # Логируем ошибку
+        for eid in payload.entity_ids:
+            db.add(
+                OneCSyncLog(
+                    branch_id=payload.branch_id,
+                    accounting_subject=AccountingSubjectEnum(payload.accounting_subject.value),
+                    entity_type=payload.entity_type,
+                    entity_id=eid,
+                    onec_department_code=payload.onec_department_code,
+                    sync_status="error",
+                    response_payload={"error": error_msg},
+                )
+            )
+    
     await db.commit()
-    return {"synced": created, "subject": payload.accounting_subject.value}
+    
+    return {
+        "synced": synced,
+        "failed": failed,
+        "subject": payload.accounting_subject.value,
+        "status": "partial" if synced > 0 and failed > 0 else ("ok" if failed == 0 else "error"),
+        "message": error_msg if failed > 0 and synced == 0 else "Синхронизация завершена",
+    }
 
 
 @router.get("/sync-logs")

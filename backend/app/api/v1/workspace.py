@@ -1,3 +1,4 @@
+import json
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query
@@ -20,6 +21,7 @@ from app.services.analytics_service import serialize_equipment
 from app.services.branch_cascade import serialize_branch
 from app.services.closing_docs_service import serialize_closing_doc
 from app.services.crm_service import apply_deal_retention_48h, serialize_deal
+from app.services.redis_cache import is_redis_available, redis_cache_get, redis_cache_set
 from app.services.serializers import (
     build_driver_profiles,
     load_admin_config,
@@ -47,8 +49,12 @@ async def get_workspace_bootstrap(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> WorkspaceBootstrapResponse:
-    # Enforce 48h retention on completed deals before serving snapshot
-    await apply_deal_retention_48h(db)
+    # Redis cache for workspace bootstrap (5 min TTL)
+    cache_key = f"workspace:bootstrap:{current_user.id}:{branch_id or 'all'}"
+    if await is_redis_available():
+        cached = await redis_cache_get(cache_key)
+        if cached:
+            return WorkspaceBootstrapResponse(**cached)
 
     branches = (await db.execute(select(Branch).order_by(Branch.is_headquarters.desc(), Branch.code))).scalars().all()
     requested_branch = branch_id or current_user.branch_id or "all"
@@ -151,6 +157,12 @@ async def get_workspace_bootstrap(
         notification_settings=serialize_notification_settings(notif_settings_row),
         status_notifications=[serialize_notification(n) for n in notif_rows],
     )
+
+    # Cache in Redis (5 min TTL)
+    if await is_redis_available():
+        await redis_cache_set(cache_key, result.model_dump(by_alias=True), ttl=300)
+
+    return result
 
 
 @router.put("/active-branch")

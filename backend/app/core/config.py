@@ -41,7 +41,6 @@ class Settings(BaseSettings):
             "http://localhost:8000",
             "http://127.0.0.1:8000",
             "http://frontend",
-            "*",
         ]
     )
 
@@ -62,6 +61,13 @@ class Settings(BaseSettings):
         path.mkdir(parents=True, exist_ok=True)
         return path
 
+    def validate_cors(self) -> None:
+        """Запрещает '*' в CORS для production."""
+        if self.app_env == "production" and "*" in self.cors_origins:
+            raise ValueError(
+                "CORS wildcard '*' запрещён в production. Укажите конкретные домены."
+            )
+
     @property
     def dist_path(self) -> Path:
         return Path(self.frontend_dist_dir).resolve()
@@ -72,4 +78,5 @@ def get_settings() -> Settings:
     settings = Settings()
     if not settings.jwt_secret_key:
         settings.jwt_secret_key = secrets.token_urlsafe(32)
+    settings.validate_cors()
     return settings

@@ -87,12 +87,14 @@ async def list_legal_documents(
     kind: Optional[LegalDocKindEnum] = Query(default=None),
     doc_status: Optional[LegalDocStatusEnum] = Query(default=None, alias="status"),
     search: Optional[str] = Query(default=None),
-    _user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> List[LegalDocumentResponse]:
+    # Enforce branch scope — пользователь не должен видеть документы других филиалов
+    scoped = enforce_branch_scope(current_user, branch_id)
     stmt = select(Contract).order_by(Contract.updated_at.desc())
-    if branch_id and branch_id != "all":
-        stmt = stmt.where(Contract.branch_id == branch_id)
+    if scoped and scoped != "all":
+        stmt = stmt.where(Contract.branch_id == scoped)
     if kind:
         stmt = stmt.where(Contract.kind == kind)
     if doc_status:
@@ -439,10 +441,18 @@ async def log_legal_export(
 
 @router.get("/history", response_model=List[LegalHistoryEntryResponse])
 async def list_legal_history(
-    _user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> List[LegalHistoryEntryResponse]:
-    rows = (await db.execute(select(LegalHistory).order_by(LegalHistory.created_at.desc()))).scalars().all()
+    # Фильтруем историю по branch scope пользователя
+    from sqlalchemy import and_
+    scoped = enforce_branch_scope(current_user, None)
+    stmt = select(LegalHistory).where(
+        LegalHistory.document_id == Contract.id
+    ).order_by(LegalHistory.created_at.desc())
+    if scoped and scoped != "all":
+        stmt = stmt.where(Contract.branch_id == scoped)
+    rows = (await db.execute(stmt)).scalars().all()
     return [serialize_legal_history(r) for r in rows]
 
 

@@ -76,10 +76,19 @@ async def readiness_check(db: AsyncSession = Depends(get_db)) -> dict:
         db_ok = False
     checks["database"] = "ok" if db_ok else "error"
 
+    # 2. Redis (optional — degraded if unavailable)
+    redis_ok = False
+    try:
+        from app.services.redis_cache import is_redis_available
+        redis_ok = await is_redis_available()
+    except Exception:
+        redis_ok = False
+    checks["redis"] = "ok" if redis_ok else "degraded"
+
     # Итоговый статус
     all_ok = all(v == "ok" for v in checks.values())
     return {
-        "status": "ok" if all_ok else "degraded",
+        "status": "ok" if all_ok else ("degraded" if redis_ok else "error"),
         "checks": checks,
     }
 

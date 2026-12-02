@@ -37,8 +37,13 @@ async def export_excel(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
-    wb = Workbook()
-    default_ws = wb.active
+    """
+    Экспорт в Excel.
+    Graceful degradation: если БД недоступна — возвращает 500 с понятным сообщением.
+    """
+    try:
+        wb = Workbook()
+        default_ws = wb.active
 
     if scope == "branches_summary":
         summary = await build_consolidated_summary(db, period_label=period_label)
@@ -188,6 +193,9 @@ async def export_excel(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="exchange_{scoped}_{scope}.xlsx"'},
     )
+    except Exception:
+        # Graceful degradation: если БД или openpyxl упали — возвращаем 500
+        raise HTTPException(status_code=500, detail="Ошибка при генерации Excel файла. Попробуйте позже.")
 
 
 @router.post("/import")
@@ -320,3 +328,8 @@ async def import_excel(
         "importedOrders": imported_orders,
         "mode": mode,
     }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        # Graceful degradation: если импорт не удался — возвращаем ошибку
+        raise HTTPException(status_code=500, detail=f"Ошибка при импорте Excel: {str(exc)[:200]}")

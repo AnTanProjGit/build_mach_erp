@@ -48,7 +48,13 @@ Desktop.ini
 .env
 .env.local
 .env.*.local
+.env.production
+.env.staging
+.env.development
 !.env.example
+backend/.env
+backend/.env.local
+backend/.env.production
 
 # ── Uploads & Data ─────────────────────────────────────────────────────────
 uploads/

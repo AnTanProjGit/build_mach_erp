@@ -24,12 +24,14 @@ from app.api.v1 import (
     telemetry,
     timesheets,
     workspace,
+    workspace_lazy,
 )
 
 api_v1_router = APIRouter(prefix="/api/v1")
 
 api_v1_router.include_router(auth.router)
 api_v1_router.include_router(workspace.router)
+api_v1_router.include_router(workspace_lazy.router)
 api_v1_router.include_router(branches.router)
 api_v1_router.include_router(fleet.router)
 api_v1_router.include_router(maintenance.router)

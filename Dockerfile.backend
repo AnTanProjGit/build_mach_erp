@@ -1,5 +1,5 @@
 # =============================================================================
-# SpecialTech AI ERP — Backend Dockerfile (multi-stage)
+# SpecialTech AI ERP — Backend Dockerfile (multi-stage, non-root)
 # =============================================================================
 
 # ── Stage 1: Build ─────────────────────────────────────────────────────────
@@ -34,7 +34,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Копируем venv из builder (вместе с бинарниками uvicorn, alembic и т.д.)
+# Копируем venv из builder
 COPY --from=builder /opt/venv /opt/venv
 
 # Копируем код
@@ -44,8 +44,17 @@ COPY backend/alembic /app/alembic
 COPY scripts /app/scripts
 COPY db /app/db
 
-# Создаём директории
-RUN mkdir -p /app/uploads /app/data
+# Создаём директории с правильными правами
+RUN mkdir -p /app/uploads /app/data /backups && \
+    chmod -R 755 /app/uploads /app/data /backups
+
+# Делаем скрипты исполняемыми
+RUN chmod +x /app/scripts/*.sh 2>/dev/null || true
+
+# Создаём non-root пользователя
+RUN groupadd -r appuser && useradd -r -g appuser -d /app -s /sbin/nologin appuser && \
+    chown -R appuser:appuser /app
+USER appuser
 
 # Порт
 EXPOSE 8000

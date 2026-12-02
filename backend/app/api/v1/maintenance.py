@@ -37,7 +37,11 @@ async def list_service_schedules(
     if equipment_id:
         stmt = stmt.where(ServiceSchedule.equipment_id == equipment_id)
     rows = (await db.execute(stmt)).scalars().all()
-    eq_rows = (await db.execute(select(Equipment))).scalars().all()
+    # Фильтруем оборудование по branch scope
+    eq_stmt = select(Equipment)
+    if scoped and scoped != "all":
+        eq_stmt = eq_stmt.where(Equipment.branch_id == scoped)
+    eq_rows = (await db.execute(eq_stmt)).scalars().all()
     eq_map = {e.id: e for e in eq_rows}
 
     res: List[ServiceScheduleResponse] = []
@@ -153,7 +157,11 @@ async def list_maintenance_logs(
                 doc_date=p.doc_date,
             )
         )
-    eq_map = {e.id: e.name for e in (await db.execute(select(Equipment))).scalars().all()}
+    # Фильтруем оборудование по branch scope
+    eq_stmt = select(Equipment)
+    if scoped and scoped != "all":
+        eq_stmt = eq_stmt.where(Equipment.branch_id == scoped)
+    eq_map = {e.id: e.name for e in (await db.execute(eq_stmt)).scalars().all()}
 
     return [
         MaintenanceLogResponse(

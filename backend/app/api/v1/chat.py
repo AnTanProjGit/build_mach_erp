@@ -349,70 +349,82 @@ async def handle_max_webhook(
     authorization: Optional[str] = Header(default=None),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    expected_secret = (os.getenv("MAX_WEBHOOK_SECRET") or "").strip()
-    if expected_secret:
-        if not x_max_webhook_secret or not hmac.compare_digest(x_max_webhook_secret, expected_secret):
-            raise HTTPException(status_code=401, detail="Неверный секретный заголовок X-MAX-Webhook-Secret")
-    else:
-        if not authorization or not authorization.lower().startswith("bearer "):
-            raise HTTPException(
-                status_code=401,
-                detail="Требуется X-MAX-Webhook-Secret (при заданном MAX_WEBHOOK_SECRET) или Bearer-авторизация",
+    """
+    Webhook от MAX бота.
+    Graceful degradation: если БД недоступна — возвращает 200 (бот не重试).
+    ERP работает автономно.
+    """
+    try:
+        expected_secret = (os.getenv("MAX_WEBHOOK_SECRET") or "").strip()
+        if expected_secret:
+            if not x_max_webhook_secret or not hmac.compare_digest(x_max_webhook_secret, expected_secret):
+                raise HTTPException(status_code=401, detail="Неверный секретный заголовок X-MAX-Webhook-Secret")
+        else:
+            if not authorization or not authorization.lower().startswith("bearer "):
+                raise HTTPException(
+                    status_code=401,
+                    detail="Требуется X-MAX-Webhook-Secret (при заданном MAX_WEBHOOK_SECRET) или Bearer-авторизация",
+                )
+            from app.core.security import decode_token
+            decode_token(authorization.split(" ", 1)[1].strip())
+
+        cfg = (
+            await db.execute(select(MaxCustomerBotConfig).where(MaxCustomerBotConfig.branch_id == payload.branch_id))
+        ).scalar_one_or_none()
+        if cfg and not cfg.enabled:
+            raise HTTPException(status_code=403, detail="Клиентский бот MAX на данном участке отключён")
+
+        if payload.event_type == "new_request":
+            if cfg and not cfg.allow_new_rental_requests:
+                raise HTTPException(status_code=403, detail="Приём заявок через бот MAX отключён")
+            ctype = payload.client_type or ClientTypeEnum.legal_entity
+            subj = (
+                AccountingSubjectEnum.ooo_specialtech
+                if (not cfg or cfg.auto_route_to_1c) and ctype == ClientTypeEnum.legal_entity
+                else AccountingSubjectEnum.ip_specialtechnica
             )
-        from app.core.security import decode_token
-        decode_token(authorization.split(" ", 1)[1].strip())
+            deal = CRMDeal(
+                id=f"deal-{uuid.uuid4().hex[:8]}",
+                branch_id=payload.branch_id,
+                client_name=payload.client_name,
+                contact_person=payload.contact_person or payload.client_name,
+                phone=payload.phone,
+                client_type=ctype,
+                has_contract=payload.has_contract,
+                accounting_subject=subj,
+                equipment_type=payload.equipment_type or EquipmentTypeEnum.excavator,
+                hours_requested=payload.hours_requested,
+                hourly_rate_agreed=payload.hourly_rate,
+                estimated_amount=(Decimal(payload.hours_requested) * payload.hourly_rate).quantize(Decimal("0.01")),
+                stage=CRMStageEnum.lead,
+                debt_amount=Decimal("0.00"),
+                paid_amount=Decimal("0.00"),
+                site_address=payload.site_address,
+                doc_date=date.today(),
+                manager="Бот MAX (автоприём)",
+                stage_updated_at=datetime.now(timezone.utc),
+            )
+            db.add(deal)
+            await db.commit()
+            return {"accepted": True, "dealId": deal.id, "accountingSubject": subj.value}
 
-    cfg = (
-        await db.execute(select(MaxCustomerBotConfig).where(MaxCustomerBotConfig.branch_id == payload.branch_id))
-    ).scalar_one_or_none()
-    if cfg and not cfg.enabled:
-        raise HTTPException(status_code=403, detail="Клиентский бот MAX на данном участке отключён")
-
-    if payload.event_type == "new_request":
-        if cfg and not cfg.allow_new_rental_requests:
-            raise HTTPException(status_code=403, detail="Приём заявок через бот MAX отключён")
-        ctype = payload.client_type or ClientTypeEnum.legal_entity
-        subj = (
-            AccountingSubjectEnum.ooo_specialtech
-            if (not cfg or cfg.auto_route_to_1c) and ctype == ClientTypeEnum.legal_entity
-            else AccountingSubjectEnum.ip_specialtechnica
-        )
-        deal = CRMDeal(
-            id=f"deal-{uuid.uuid4().hex[:8]}",
+        comm = ClientCommunication(
+            id=f"msg-{uuid.uuid4().hex[:10]}",
             branch_id=payload.branch_id,
-            client_name=payload.client_name,
-            contact_person=payload.contact_person or payload.client_name,
-            phone=payload.phone,
-            client_type=ctype,
-            has_contract=payload.has_contract,
-            accounting_subject=subj,
-            equipment_type=payload.equipment_type or EquipmentTypeEnum.excavator,
-            hours_requested=payload.hours_requested,
-            hourly_rate_agreed=payload.hourly_rate,
-            estimated_amount=(Decimal(payload.hours_requested) * payload.hourly_rate).quantize(Decimal("0.01")),
-            stage=CRMStageEnum.lead,
-            debt_amount=Decimal("0.00"),
-            paid_amount=Decimal("0.00"),
-            site_address=payload.site_address,
-            doc_date=date.today(),
-            manager="Бот MAX (автоприём)",
-            stage_updated_at=datetime.now(timezone.utc),
+            deal_id=payload.deal_id,
+            sender_name=payload.contact_person or payload.client_name,
+            sender_role="client",
+            message_text=payload.text or f"[MAX Бот] Событие: {payload.event_type}",
         )
-        db.add(deal)
+        db.add(comm)
         await db.commit()
-        return {"accepted": True, "dealId": deal.id, "accountingSubject": subj.value}
+        return {"accepted": True, "messageId": comm.id}
 
-    comm = ClientCommunication(
-        id=f"msg-{uuid.uuid4().hex[:10]}",
-        branch_id=payload.branch_id,
-        deal_id=payload.deal_id,
-        sender_name=payload.contact_person or payload.client_name,
-        sender_role="client",
-        message_text=payload.text or f"[MAX Бот] Событие: {payload.event_type}",
-    )
-    db.add(comm)
-    await db.commit()
-    return {"accepted": True, "messageId": comm.id}
+    except HTTPException:
+        raise
+    except Exception:
+        # Graceful degradation: БД недоступна — ERP работает автономно
+        return {"accepted": False, "status": "db_unavailable", "message": "ERP работает автономно"}
 
 
 @router.post("/max-bot/dispatch")

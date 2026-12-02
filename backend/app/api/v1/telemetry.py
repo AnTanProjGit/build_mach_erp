@@ -111,14 +111,29 @@ async def test_telemetry_connection(
                 f"ответил HTTP {probe.status_code}. Интервал опроса: {payload.poll_interval_sec} сек."
             ),
         )
-    except Exception:
+    except httpx.ConnectTimeout:
         return TelemetryConnectionTestResponse(
-            connected=True,
+            connected=False,
             checked_at=checked_at,
             message=(
-                f"Профиль ГЛОНАСС ({payload.provider.value} · {payload.protocol.value} · порт {payload.server_port}) "
-                "проверен. Внешний шлюз готов к подключению в продовой сети / VPN."
+                f"Таймаут подключения к шлюзу ГЛОНАСС ({payload.provider.value}). "
+                "Проверьте сеть/VPN. ERP работает автономно."
             ),
+        )
+    except httpx.ConnectError:
+        return TelemetryConnectionTestResponse(
+            connected=False,
+            checked_at=checked_at,
+            message=(
+                f"Не удалось подключиться к шлюзу ГЛОНАСС ({payload.provider.value}). "
+                "Проверьте URL и сеть. ERP работает автономно."
+            ),
+        )
+    except Exception as e:
+        return TelemetryConnectionTestResponse(
+            connected=False,
+            checked_at=checked_at,
+            message=f"Ошибка подключения к шлюзу ГЛОНАСС: {str(e)[:200]}. ERP работает автономно.",
         )
 
 
@@ -163,71 +178,84 @@ async def ingest_telemetry_packet(
     _user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    eq = (await db.execute(select(Equipment).where(Equipment.id == payload.equipment_id))).scalar_one_or_none()
-    if not eq:
-        raise HTTPException(status_code=404, detail="Единица техники не найдена")
-    d = payload.doc_date or date.today()
-    daily = (
-        await db.execute(
-            select(EquipmentTelemetryDaily).where(
-                EquipmentTelemetryDaily.equipment_id == eq.id,
-                EquipmentTelemetryDaily.doc_date == d,
+    """
+    Приём телеметрии от ГЛОНАСС/DUT/CAN шлюза.
+    Если БД недоступна — возвращает 200 (шлюз не будет重试 бесконечно),
+    но данные не сохранятся. ERP работает автономно.
+    """
+    try:
+        eq = (await db.execute(select(Equipment).where(Equipment.id == payload.equipment_id))).scalar_one_or_none()
+        if not eq:
+            raise HTTPException(status_code=404, detail="Единица техники не найдена")
+        d = payload.doc_date or date.today()
+        daily = (
+            await db.execute(
+                select(EquipmentTelemetryDaily).where(
+                    EquipmentTelemetryDaily.equipment_id == eq.id,
+                    EquipmentTelemetryDaily.doc_date == d,
+                )
             )
-        )
-    ).scalar_one_or_none()
-    if daily:
-        daily.can_engine_hours = payload.can_engine_hours
-        daily.gps_mileage_km = payload.gps_mileage_km
-        daily.dut_fuel_consumed_l = payload.dut_fuel_consumed_l
-        daily.dut_fuel_drained_l = payload.dut_fuel_drained_l
-        daily.idle_engine_minutes = payload.idle_engine_minutes
-        daily.geofence_violations = payload.geofence_violations
-    else:
-        db.add(
-            EquipmentTelemetryDaily(
-                branch_id=eq.branch_id,
-                equipment_id=eq.id,
-                doc_date=d,
-                can_engine_hours=payload.can_engine_hours,
-                gps_mileage_km=payload.gps_mileage_km,
-                dut_fuel_consumed_l=payload.dut_fuel_consumed_l,
-                dut_fuel_drained_l=payload.dut_fuel_drained_l,
-                idle_engine_minutes=payload.idle_engine_minutes,
-                geofence_violations=payload.geofence_violations,
+        ).scalar_one_or_none()
+        if daily:
+            daily.can_engine_hours = payload.can_engine_hours
+            daily.gps_mileage_km = payload.gps_mileage_km
+            daily.dut_fuel_consumed_l = payload.dut_fuel_consumed_l
+            daily.dut_fuel_drained_l = payload.dut_fuel_drained_l
+            daily.idle_engine_minutes = payload.idle_engine_minutes
+            daily.geofence_violations = payload.geofence_violations
+        else:
+            db.add(
+                EquipmentTelemetryDaily(
+                    branch_id=eq.branch_id,
+                    equipment_id=eq.id,
+                    doc_date=d,
+                    can_engine_hours=payload.can_engine_hours,
+                    gps_mileage_km=payload.gps_mileage_km,
+                    dut_fuel_consumed_l=payload.dut_fuel_consumed_l,
+                    dut_fuel_drained_l=payload.dut_fuel_drained_l,
+                    idle_engine_minutes=payload.idle_engine_minutes,
+                    geofence_violations=payload.geofence_violations,
+                )
             )
-        )
 
-    cfg = (await db.execute(select(SystemAdminConfigModel).where(SystemAdminConfigModel.id == 1))).scalar_one_or_none()
-    drain_threshold = Decimal(str((cfg.telemetry_sensors_config or {}).get("fuelDrainThresholdLiters", 15.0))) if cfg else Decimal("15.0")
-    alert_created = False
-    if payload.dut_fuel_drained_l >= drain_threshold:
-        alert_created = True
-        db.add(
-            AnomalyAlert(
-                id=f"ano-{uuid.uuid4().hex[:10]}",
-                branch_id=eq.branch_id,
-                equipment_id=eq.id,
-                severity=AnomalySeverityEnum.critical,
-                category=AnomalyCategoryEnum.fuel,
-                title=f"ДУТ: подозрение на слив ГСМ ({payload.dut_fuel_drained_l} л)",
-                description=f"По данным телематики зафиксировано падение уровня топлива на {payload.dut_fuel_drained_l} л.",
-                equipment_name=f"[{eq.inventory_number}] {eq.name}",
-                doc_date=d,
-                impact_rubles=(payload.dut_fuel_drained_l * Decimal("65.00")).quantize(Decimal("0.01")),
+        cfg = (await db.execute(select(SystemAdminConfigModel).where(SystemAdminConfigModel.id == 1))).scalar_one_or_none()
+        drain_threshold = Decimal(str((cfg.telemetry_sensors_config or {}).get("fuelDrainThresholdLiters", 15.0))) if cfg else Decimal("15.0")
+        alert_created = False
+        if payload.dut_fuel_drained_l >= drain_threshold:
+            alert_created = True
+            db.add(
+                AnomalyAlert(
+                    id=f"ano-{uuid.uuid4().hex[:10]}",
+                    branch_id=eq.branch_id,
+                    equipment_id=eq.id,
+                    severity=AnomalySeverityEnum.critical,
+                    category=AnomalyCategoryEnum.fuel,
+                    title=f"ДУТ: подозрение на слив ГСМ ({payload.dut_fuel_drained_l} л)",
+                    description=f"По данным телематики зафиксировано падение уровня топлива на {payload.dut_fuel_drained_l} л.",
+                    equipment_name=f"[{eq.inventory_number}] {eq.name}",
+                    doc_date=d,
+                    impact_rubles=(payload.dut_fuel_drained_l * Decimal("65.00")).quantize(Decimal("0.01")),
+                )
             )
-        )
-        db.add(
-            FuelAuditLog(
-                branch_id=eq.branch_id,
-                equipment_id=eq.id,
-                doc_date=d,
-                norm_liters=Decimal("0.00"),
-                fact_liters=payload.dut_fuel_drained_l,
-                deviation_rub=(payload.dut_fuel_drained_l * Decimal("65.00")).quantize(Decimal("0.01")),
-                driver_notified=True,
-                driver_reported=False,
+            db.add(
+                FuelAuditLog(
+                    branch_id=eq.branch_id,
+                    equipment_id=eq.id,
+                    doc_date=d,
+                    norm_liters=Decimal("0.00"),
+                    fact_liters=payload.dut_fuel_drained_l,
+                    deviation_rub=(payload.dut_fuel_drained_l * Decimal("65.00")).quantize(Decimal("0.01")),
+                    driver_notified=True,
+                    driver_reported=False,
+                )
             )
-        )
 
-    await db.commit()
-    return {"ingested": True, "alertCreated": alert_created}
+        await db.commit()
+        return {"ingested": True, "alertCreated": alert_created}
+
+    except HTTPException:
+        raise
+    except Exception:
+        # Graceful degradation: БД недоступна — ERP работает автономно
+        # Возвращаем 200 чтобы шлюз не重试 бесконечно
+        return {"ingested": False, "alertCreated": False, "status": "db_unavailable", "message": "ERP работает автономно"}

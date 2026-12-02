@@ -9,9 +9,8 @@
 #
 # Пересоздать с миграциями:
 #   docker compose up -d --build
-#   cd backend && python -m alembic upgrade head
-#   psql -h localhost -U postgres -d buildingmachinedb -f ../db/schema.sql
-#   psql -h localhost -U postgres -d buildingmachinedb -f ../db/data_migration.sql
+#   docker exec -i st-erp-postgres psql -U $$POSTGRES_USER -d $$POSTGRES_DB < ../db/schema.sql
+#   docker exec -i st-erp-postgres psql -U $$POSTGRES_USER -d $$POSTGRES_DB < ../db/data_migration.sql
 # =============================================================================
 
 services:
@@ -23,18 +22,16 @@ services:
     container_name: st-erp-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: buildingmachinedb
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME_STRONG_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-buildingmachinedb}
+    # Для production: УБЕРИ порты — БД доступна только через internal network
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # Начальная схема (раскомментировать после первого запуска)
-      # - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-      # - ./db/data_migration.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d buildingmachinedb"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-buildingmachinedb}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -49,6 +46,7 @@ services:
     image: redis:7-alpine
     container_name: st-erp-redis
     restart: unless-stopped
+    # Для production: УБЕРИ порты — Redis только для internal
     ports:
       - "6379:6379"
     volumes:
@@ -71,14 +69,15 @@ services:
       dockerfile: Dockerfile.backend
     container_name: st-erp-backend
     restart: unless-stopped
+    # Для production: УБЕРИ порт 8000 — backend только через nginx
     ports:
       - "8000:8000"
     env_file:
       - .env
     environment:
-      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/buildingmachinedb
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-CHANGE_ME_STRONG_PASSWORD}@postgres:5432/${POSTGRES_DB:-buildingmachinedb}
       REDIS_URL: redis://redis:6379/0
-      BOOTSTRAP_SETUP_TOKEN: super-secret-bootstrap-token-change-me
+      BOOTSTRAP_SETUP_TOKEN: ${BOOTSTRAP_SETUP_TOKEN:-CHANGE_ME_BOOTSTRAP_TOKEN}
     depends_on:
       postgres:
         condition: service_healthy
@@ -86,6 +85,12 @@ services:
         condition: service_healthy
     volumes:
       - uploads_data:/app/uploads
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')\" || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
     networks:
       - st-erp-net
 
@@ -105,12 +110,43 @@ services:
     networks:
       - st-erp-net
 
+  # ──────────────────────────────────────────────────────────────────────────
+  # Backup service (daily PostgreSQL backups)
+  # ──────────────────────────────────────────────────────────────────────────
+  backup:
+    image: postgres:17-alpine
+    container_name: st-erp-backup
+    restart: "no"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-buildingmachinedb}
+      BACKUP_DIR: /backups
+      RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
+    volumes:
+      - backups_data:/backups
+      - ./scripts/backup.sh:/app/backup.sh:ro
+      - ./scripts/restore.sh:/app/restore.sh:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command: |
+      chmod +x /app/backup.sh /app/restore.sh &&
+      # Run backup once on start (for manual trigger)
+      /app/backup.sh &&
+      # Then run daily at 2:00 AM
+      while true; do
+        sleep 86400
+        /app/backup.sh
+      done
+    depends_on:
+      - postgres
+
 volumes:
   pgdata:
     driver: local
   redis_data:
     driver: local
   uploads_data:
+    driver: local
+  backups_data:
     driver: local
 
 networks:
