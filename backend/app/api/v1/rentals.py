@@ -1,6 +1,5 @@
 import uuid
 from datetime import datetime, timezone
-from decimal import Decimal
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -89,10 +88,10 @@ async def create_order(
         doc_date=payload.start_date,
         end_date=payload.end_date,
         planned_hours=payload.planned_hours,
-        actual_hours=Decimal("0.0"),
+        actual_hours=0.0,
         hourly_rate=payload.hourly_rate,
-        total_amount=(Decimal(payload.planned_hours) * payload.hourly_rate).quantize(Decimal("0.01")),
-        paid_amount=Decimal("0.00"),
+        total_amount=round(float(payload.planned_hours) * payload.hourly_rate, 2),
+        paid_amount=0.00,
         status=OrderStatusEnum.active,
         act_signed=False,
     )

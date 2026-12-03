@@ -1,15 +1,14 @@
 import uuid
 from datetime import datetime
-from decimal import Decimal
 from typing import List, Optional
 
 from sqlalchemy import (
     Boolean,
     DateTime,
     Enum as PgEnum,
+    Float,
     ForeignKey,
     Integer,
-    Numeric,
     SmallInteger,
     String,
     Text,
@@ -88,7 +87,7 @@ class BranchFixedOverhead(Base):
         nullable=False,
     )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
-    monthly_amount_rub: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
+    monthly_amount_rub: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     note: Mapped[Optional[str]] = mapped_column(Text)
     hidden: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -110,7 +109,7 @@ class BranchOverheadDetail(Base):
     )
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     basis: Mapped[Optional[str]] = mapped_column(Text)
-    amount_rub: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
+    amount_rub: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
 
     overhead_item: Mapped["BranchFixedOverhead"] = relationship(back_populates="details")
 
@@ -129,5 +128,5 @@ class BranchPeriodLedger(Base):
     period_month: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     period_year: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     status: Mapped[str] = mapped_column(String(20), default="open", nullable=False)
-    planned_revenue_rub: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
+    planned_revenue_rub: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     closed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))

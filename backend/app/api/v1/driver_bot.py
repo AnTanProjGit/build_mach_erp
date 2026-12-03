@@ -1,6 +1,5 @@
 import uuid
 from datetime import date, datetime, timezone
-from decimal import Decimal
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -180,7 +179,7 @@ async def create_card_expense(
             )
         )
     ).scalars().all()
-    spent = sum((t.amount_rub for t in month_txs), Decimal("0.00"))
+    spent = sum((t.amount_rub for t in month_txs), 0.00)
     src_balance = card.monthly_limit_rub - spent
 
     return DriverCardExpenseResponse(
@@ -251,10 +250,10 @@ async def get_driver_monthly_reconciliation(
         )
     ).scalars().all()
 
-    total_spent = sum((t.amount_rub for t in txs), Decimal("0.00"))
-    reallocated_rub = sum((t.amount_rub for t in txs if t.reallocated_to_target), Decimal("0.00"))
-    fuel_dev_rub = sum((l.deviation_rub for l in logs), Decimal("0.00"))
-    limit_rub = card.monthly_limit_rub if card else Decimal("0.00")
+    total_spent = sum((t.amount_rub for t in txs), 0.00)
+    reallocated_rub = sum((t.amount_rub for t in txs if t.reallocated_to_target), 0.00)
+    fuel_dev_rub = sum((l.deviation_rub for l in logs), 0.00)
+    limit_rub = card.monthly_limit_rub if card else 0.00
 
     return {
         "driverId": drv.id,

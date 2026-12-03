@@ -1,6 +1,5 @@
 import uuid
 from datetime import date, datetime
-from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy import (
@@ -9,9 +8,9 @@ from sqlalchemy import (
     Date,
     DateTime,
     Enum as PgEnum,
+    Float,
     ForeignKey,
     Integer,
-    Numeric,
     SmallInteger,
     String,
     Text,
@@ -93,8 +92,8 @@ class Contract(Base):
         SmallInteger, Computed("EXTRACT(YEAR FROM doc_date)::SMALLINT", persisted=True)
     )
     author_name: Mapped[str] = mapped_column(String(150), nullable=False)
-    amount_rub: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
-    dispute_amount_rub: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 2))
+    amount_rub: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    dispute_amount_rub: Mapped[Optional[float]] = mapped_column(Float)
     dispute_reason: Mapped[Optional[str]] = mapped_column(Text)
     linked_order_number: Mapped[Optional[str]] = mapped_column(String(64))
     in_knowledge_base: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
@@ -121,7 +120,7 @@ class LegalDispute(Base):
     period_year: Mapped[int] = mapped_column(
         SmallInteger, Computed("EXTRACT(YEAR FROM doc_date)::SMALLINT", persisted=True)
     )
-    claim_amount_rub: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
+    claim_amount_rub: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     reason: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[LegalDocStatusEnum] = mapped_column(
         PgEnum(LegalDocStatusEnum, name="legal_doc_status_enum", create_type=False),
@@ -194,17 +193,17 @@ class RentalOrder(Base):
         SmallInteger, Computed("EXTRACT(YEAR FROM doc_date)::SMALLINT", persisted=True)
     )
     planned_hours: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    actual_hours: Mapped[Decimal] = mapped_column(Numeric(10, 1), default=Decimal("0.0"), nullable=False)
-    closed_volume_hours: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 1))
-    hourly_rate: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"), nullable=False)
+    actual_hours: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    closed_volume_hours: Mapped[Optional[float]] = mapped_column(Float)
+    hourly_rate: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     status: Mapped[OrderStatusEnum] = mapped_column(
         PgEnum(OrderStatusEnum, name="order_status_enum", create_type=False),
         default=OrderStatusEnum.active,
         nullable=False,
     )
     act_signed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    paid_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
-    total_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
+    paid_amount: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    total_amount: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     act_number: Mapped[Optional[str]] = mapped_column(String(64))
     ks2_number: Mapped[Optional[str]] = mapped_column(String(64))
     ks3_number: Mapped[Optional[str]] = mapped_column(String(64))
@@ -237,15 +236,15 @@ class CostAllocationMonthly(Base):
     )
     period_month: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     period_year: Mapped[int] = mapped_column(SmallInteger, nullable=False)
-    revenue_rub: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
-    fuel_cost_rub: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
-    driver_salary_rub: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
-    repair_cost_rub: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
-    transport_cost_rub: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
-    subcontract_cost_rub: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
-    overheads_allocated_rub: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
-    operating_profit_rub: Mapped[Decimal] = mapped_column(
-        Numeric(14, 2),
+    revenue_rub: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    fuel_cost_rub: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    driver_salary_rub: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    repair_cost_rub: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    transport_cost_rub: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    subcontract_cost_rub: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    overheads_allocated_rub: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    operating_profit_rub: Mapped[float] = mapped_column(
+        Float,
         Computed(
             "revenue_rub - (fuel_cost_rub + driver_salary_rub + repair_cost_rub + transport_cost_rub + subcontract_cost_rub) - overheads_allocated_rub",
             persisted=True,

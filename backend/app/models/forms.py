@@ -1,6 +1,5 @@
 import uuid
 from datetime import date, datetime
-from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy import (
@@ -9,9 +8,9 @@ from sqlalchemy import (
     Date,
     DateTime,
     Enum as PgEnum,
+    Float,
     ForeignKey,
     Integer,
-    Numeric,
     SmallInteger,
     String,
     Text,
@@ -69,22 +68,22 @@ class ShiftReport(Base):
     shift_start_time: Mapped[Optional[str]] = mapped_column(String(16))
     work_start_time: Mapped[Optional[str]] = mapped_column(String(16))
     work_end_time: Mapped[Optional[str]] = mapped_column(String(16))
-    relocation_hours: Mapped[Optional[Decimal]] = mapped_column(Numeric(6, 2), default=Decimal("0.00"))
-    start_hours: Mapped[Decimal] = mapped_column(Numeric(10, 1), nullable=False)
-    end_hours: Mapped[Decimal] = mapped_column(Numeric(10, 1), nullable=False)
-    work_hours: Mapped[Decimal] = mapped_column(Numeric(6, 2), nullable=False)
-    downtime_hours: Mapped[Decimal] = mapped_column(Numeric(6, 2), default=Decimal("0.00"), nullable=False)
+    relocation_hours: Mapped[Optional[float]] = mapped_column(Float, default=0.0)
+    start_hours: Mapped[float] = mapped_column(Float, nullable=False)
+    end_hours: Mapped[float] = mapped_column(Float, nullable=False)
+    work_hours: Mapped[float] = mapped_column(Float, nullable=False)
+    downtime_hours: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     downtime_reason: Mapped[Optional[str]] = mapped_column(Text)
-    mileage_km: Mapped[Optional[Decimal]] = mapped_column(Numeric(8, 1))
+    mileage_km: Mapped[Optional[float]] = mapped_column(Float)
     trips_count: Mapped[Optional[int]] = mapped_column(Integer)
-    fuel_liters_added: Mapped[Decimal] = mapped_column(Numeric(8, 2), default=Decimal("0.00"), nullable=False)
-    fuel_hourly_calculated: Mapped[Decimal] = mapped_column(Numeric(8, 2), default=Decimal("0.00"), nullable=False)
+    fuel_liters_added: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    fuel_hourly_calculated: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     payment_category: Mapped[Optional[PaymentCategoryEnum]] = mapped_column(
         PgEnum(PaymentCategoryEnum, name="payment_category_enum", create_type=False)
     )
     payment_target_equipment_id: Mapped[Optional[str]] = mapped_column(String(64))
-    payment_amount_rub: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
-    subcontract_cost_rub: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
+    payment_amount_rub: Mapped[Optional[float]] = mapped_column(Float)
+    subcontract_cost_rub: Mapped[Optional[float]] = mapped_column(Float)
     payment_comment: Mapped[Optional[str]] = mapped_column(Text)
     chat_note: Mapped[Optional[str]] = mapped_column(Text)
     waybill_generated: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
@@ -96,7 +95,7 @@ class ShiftReport(Base):
         nullable=False,
     )
     anomaly_message: Mapped[Optional[str]] = mapped_column(Text)
-    calculated_salary: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"), nullable=False)
+    calculated_salary: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -126,11 +125,11 @@ class Waybill(Base):
     )
     departure_time: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     return_time: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    odometer_start_km: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 1), default=Decimal("0"))
-    odometer_end_km: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 1), default=Decimal("0"))
-    fuel_start_l: Mapped[Optional[Decimal]] = mapped_column(Numeric(8, 2), default=Decimal("0"))
-    fuel_refueled_l: Mapped[Optional[Decimal]] = mapped_column(Numeric(8, 2), default=Decimal("0"))
-    fuel_end_l: Mapped[Optional[Decimal]] = mapped_column(Numeric(8, 2), default=Decimal("0"))
+    odometer_start_km: Mapped[Optional[float]] = mapped_column(Float, default=0.0)
+    odometer_end_km: Mapped[Optional[float]] = mapped_column(Float, default=0.0)
+    fuel_start_l: Mapped[Optional[float]] = mapped_column(Float, default=0.0)
+    fuel_refueled_l: Mapped[Optional[float]] = mapped_column(Float, default=0.0)
+    fuel_end_l: Mapped[Optional[float]] = mapped_column(Float, default=0.0)
     medical_check_passed: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     mechanic_release_passed: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
@@ -172,10 +171,10 @@ class ClosingDocument(Base):
     operator_name: Mapped[str] = mapped_column(String(150), nullable=False)
     work_description: Mapped[str] = mapped_column(Text, nullable=False)
     unit_label: Mapped[str] = mapped_column(String(32), default="маш.-час", nullable=False)
-    quantity: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
-    rate_rub: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
-    total_amount_rub: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
-    vat_amount_rub: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
+    quantity: Mapped[float] = mapped_column(Float, nullable=False)
+    rate_rub: Mapped[float] = mapped_column(Float, nullable=False)
+    total_amount_rub: Mapped[float] = mapped_column(Float, nullable=False)
+    vat_amount_rub: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     accounting_subject: Mapped[AccountingSubjectEnum] = mapped_column(
         PgEnum(AccountingSubjectEnum, name="accounting_subject_enum", create_type=False),
         default=AccountingSubjectEnum.ooo_specialtech,
@@ -186,7 +185,7 @@ class ClosingDocument(Base):
     invoice_status: Mapped[Optional[InvoiceStatusEnum]] = mapped_column(
         PgEnum(InvoiceStatusEnum, name="invoice_status_enum", create_type=False)
     )
-    paid_amount_rub: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 2))
+    paid_amount_rub: Mapped[Optional[float]] = mapped_column(Float)
     printed_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     content_text: Mapped[str] = mapped_column(Text, nullable=False)
 
@@ -205,6 +204,6 @@ class WorkActItem(Base):
         UUID(as_uuid=True), ForeignKey("forms.waybills.id", ondelete="SET NULL")
     )
     equipment_id: Mapped[Optional[str]] = mapped_column(String(64))
-    quantity: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
-    rate_rub: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
-    line_amount_rub: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    quantity: Mapped[float] = mapped_column(Float, nullable=False)
+    rate_rub: Mapped[float] = mapped_column(Float, nullable=False)
+    line_amount_rub: Mapped[float] = mapped_column(Float, nullable=False)

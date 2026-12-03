@@ -1,14 +1,13 @@
 import uuid
 from datetime import date
-from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy import (
     Computed,
     Date,
     Enum as PgEnum,
+    Float,
     ForeignKey,
-    Numeric,
     SmallInteger,
     String,
     Text,
@@ -59,7 +58,7 @@ class SubrentContract(Base):
     period_year: Mapped[int] = mapped_column(
         SmallInteger, Computed("EXTRACT(YEAR FROM doc_date)::SMALLINT", persisted=True)
     )
-    hourly_cost_rub: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    hourly_cost_rub: Mapped[float] = mapped_column(Float, nullable=False)
     payment_terms: Mapped[Optional[str]] = mapped_column(Text)
 
 
@@ -73,8 +72,8 @@ class SubrentEquipment(Base):
         UUID(as_uuid=True), ForeignKey("subrent.private_contractors.id", ondelete="CASCADE"), nullable=False
     )
     equipment_id: Mapped[str] = mapped_column(String(64), nullable=False)
-    purchase_hourly_rate_rub: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
-    target_margin_delta_rub: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("500.00"), nullable=False)
+    purchase_hourly_rate_rub: Mapped[float] = mapped_column(Float, nullable=False)
+    target_margin_delta_rub: Mapped[float] = mapped_column(Float, default=500.0, nullable=False)
 
 
 class SubrentShift(Base):
@@ -97,8 +96,8 @@ class SubrentShift(Base):
     period_year: Mapped[int] = mapped_column(
         SmallInteger, Computed("EXTRACT(YEAR FROM doc_date)::SMALLINT", persisted=True)
     )
-    worked_hours: Mapped[Decimal] = mapped_column(Numeric(6, 2), nullable=False)
-    subcontract_cost_rub: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    worked_hours: Mapped[float] = mapped_column(Float, nullable=False)
+    subcontract_cost_rub: Mapped[float] = mapped_column(Float, nullable=False)
 
 
 class SubrentSettlement(Base):
@@ -118,5 +117,5 @@ class SubrentSettlement(Base):
     )
     period_month: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     period_year: Mapped[int] = mapped_column(SmallInteger, nullable=False)
-    accrued_rub: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
-    paid_rub: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
+    accrued_rub: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    paid_rub: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)

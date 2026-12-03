@@ -1,4 +1,3 @@
-from decimal import Decimal
 from typing import Dict, List, Optional
 
 from sqlalchemy import select
@@ -21,7 +20,7 @@ def serialize_equipment(eq: Equipment) -> EquipmentResponse:
         + eq.subcontract_cost_month
     )
     profit = eq.revenue_month - direct - eq.overheads_allocated
-    margin = float((profit / eq.revenue_month * Decimal("100")).quantize(Decimal("0.1"))) if eq.revenue_month > 0 else 0.0
+    margin = round(profit / eq.revenue_month * 100.0, 1) if eq.revenue_month > 0 else 0.0
     return EquipmentResponse(
         id=eq.id,
         branch_id=eq.branch_id,
@@ -74,44 +73,44 @@ async def build_consolidated_summary(
     for eq in equipments:
         eq_by_branch.setdefault(eq.branch_id, []).append(eq)
 
-    mult = Decimal(max(1, months_multiplier))
+    mult = float(max(1, months_multiplier))
     rows: List[BranchPeriodFinancials] = []
-    total_revenue_all = Decimal("0.00")
-    total_op_profit_all = Decimal("0.00")
+    total_revenue_all = 0.00
+    total_op_profit_all = 0.00
 
     for br in branches:
         br_eq = eq_by_branch.get(br.id, [])
         eq_cnt = len(br_eq)
         rented_cnt = sum(1 for e in br_eq if e.status == EquipmentStatusEnum.rented)
-        hours = sum((e.month_hours for e in br_eq), Decimal("0.0")) * mult
-        downtime = sum((e.downtime_hours_month for e in br_eq), Decimal("0.0")) * mult
-        mileage = sum((e.mileage_km_month or Decimal("0.0") for e in br_eq), Decimal("0.0")) * mult
+        hours = sum((e.month_hours for e in br_eq), 0.0) * mult
+        downtime = sum((e.downtime_hours_month for e in br_eq), 0.0) * mult
+        mileage = sum((e.mileage_km_month or 0.0 for e in br_eq), 0.0) * mult
         trips = sum((e.trips_month or 0 for e in br_eq)) * months_multiplier
-        revenue = sum((e.revenue_month for e in br_eq), Decimal("0.00")) * mult
-        fuel = sum((e.fuel_cost_month for e in br_eq), Decimal("0.00")) * mult
-        salary = sum((e.driver_salary_month for e in br_eq), Decimal("0.00")) * mult
-        repair = sum((e.repair_cost_month for e in br_eq), Decimal("0.00")) * mult
-        transport = sum((e.transport_cost_month for e in br_eq), Decimal("0.00")) * mult
-        subcontract = sum((e.subcontract_cost_month for e in br_eq), Decimal("0.00")) * mult
+        revenue = sum((e.revenue_month for e in br_eq), 0.00) * mult
+        fuel = sum((e.fuel_cost_month for e in br_eq), 0.00) * mult
+        salary = sum((e.driver_salary_month for e in br_eq), 0.00) * mult
+        repair = sum((e.repair_cost_month for e in br_eq), 0.00) * mult
+        transport = sum((e.transport_cost_month for e in br_eq), 0.00) * mult
+        subcontract = sum((e.subcontract_cost_month for e in br_eq), 0.00) * mult
         direct = fuel + salary + repair + transport + subcontract
-        eq_ovh = sum((e.overheads_allocated for e in br_eq), Decimal("0.00")) * mult
+        eq_ovh = sum((e.overheads_allocated for e in br_eq), 0.00) * mult
 
-        fixed_by_cat: Dict[BranchOverheadCategory, Decimal] = {
-            cat: Decimal("0.00") for cat in BranchOverheadCategory
+        fixed_by_cat: Dict[BranchOverheadCategory, float] = {
+            cat: 0.00 for cat in BranchOverheadCategory
         }
         for fo in br.fixed_overheads or []:
             if not fo.hidden:
                 cat = BranchOverheadCategory(fo.category.value)
                 fixed_by_cat[cat] += fo.monthly_amount_rub * mult
 
-        fixed_total = sum(fixed_by_cat.values(), Decimal("0.00"))
+        fixed_total = sum(fixed_by_cat.values(), 0.00)
         total_ovh = fixed_total + eq_ovh
         total_exp = direct + total_ovh
         gross_profit = revenue - direct
         op_profit = revenue - direct - total_ovh
         util_pct = round((rented_cnt / eq_cnt * 100.0), 1) if eq_cnt else 0.0
-        gross_margin = float((gross_profit / revenue * 100).quantize(Decimal("0.1"))) if revenue > 0 else 0.0
-        op_margin = float((op_profit / revenue * 100).quantize(Decimal("0.1"))) if revenue > 0 else 0.0
+        gross_margin = round(gross_profit / revenue * 100, 1) if revenue > 0 else 0.0
+        op_margin = round(op_profit / revenue * 100, 1) if revenue > 0 else 0.0
 
         total_revenue_all += revenue
         total_op_profit_all += op_profit
@@ -146,38 +145,38 @@ async def build_consolidated_summary(
                 operating_margin_pct=op_margin,
                 revenue_share_pct=0.0,
                 profit_share_pct=0.0,
-                profit_per_unit=(op_profit / eq_cnt).quantize(Decimal("0.01")) if eq_cnt else Decimal("0.00"),
-                revenue_per_hour=(revenue / hours).quantize(Decimal("0.01")) if hours > 0 else Decimal("0.00"),
-                total_cost_per_hour=(total_exp / hours).quantize(Decimal("0.01")) if hours > 0 else Decimal("0.00"),
-                direct_cost_per_hour=(direct / hours).quantize(Decimal("0.01")) if hours > 0 else Decimal("0.00"),
+                profit_per_unit=round(op_profit / eq_cnt, 2) if eq_cnt else 0.00,
+                revenue_per_hour=round(revenue / hours, 2) if hours > 0 else 0.00,
+                total_cost_per_hour=round(total_exp / hours, 2) if hours > 0 else 0.00,
+                direct_cost_per_hour=round(direct / hours, 2) if hours > 0 else 0.00,
             )
         )
 
     for row in rows:
         row.revenue_share_pct = (
-            float((row.revenue / total_revenue_all * 100).quantize(Decimal("0.1")))
+            round(row.revenue / total_revenue_all * 100, 1)
             if total_revenue_all > 0
             else 0.0
         )
         row.profit_share_pct = (
-            float((row.operating_profit / total_op_profit_all * 100).quantize(Decimal("0.1")))
+            round(row.operating_profit / total_op_profit_all * 100, 1)
             if total_op_profit_all != 0
             else 0.0
         )
 
     tot_eq = sum(r.equipment_count for r in rows)
     tot_rented = sum(r.rented_count for r in rows)
-    tot_hours = sum((r.hours for r in rows), Decimal("0.0"))
-    tot_rev = sum((r.revenue for r in rows), Decimal("0.00"))
-    tot_direct = sum((r.direct_costs for r in rows), Decimal("0.00"))
-    tot_fixed = sum((r.fixed_overheads_total for r in rows), Decimal("0.00"))
-    tot_eq_ovh = sum((r.equipment_overheads for r in rows), Decimal("0.00"))
+    tot_hours = sum((r.hours for r in rows), 0.0)
+    tot_rev = sum((r.revenue for r in rows), 0.00)
+    tot_direct = sum((r.direct_costs for r in rows), 0.00)
+    tot_fixed = sum((r.fixed_overheads_total for r in rows), 0.00)
+    tot_eq_ovh = sum((r.equipment_overheads for r in rows), 0.00)
     tot_ovh = tot_fixed + tot_eq_ovh
     tot_exp = tot_direct + tot_ovh
     tot_gross = tot_rev - tot_direct
     tot_op = tot_rev - tot_exp
     tot_fixed_cat = {
-        cat: sum((r.fixed_by_category[cat] for r in rows), Decimal("0.00"))
+        cat: sum((r.fixed_by_category[cat] for r in rows), 0.00)
         for cat in BranchOverheadCategory
     }
 
@@ -188,16 +187,16 @@ async def build_consolidated_summary(
         equipment_count=tot_eq,
         rented_count=tot_rented,
         hours=tot_hours,
-        downtime_hours=sum((r.downtime_hours for r in rows), Decimal("0.0")),
+        downtime_hours=sum((r.downtime_hours for r in rows), 0.0),
         utilization_pct=round((tot_rented / tot_eq * 100.0), 1) if tot_eq else 0.0,
-        mileage_km=sum((r.mileage_km for r in rows), Decimal("0.0")),
+        mileage_km=sum((r.mileage_km for r in rows), 0.0),
         trips_count=sum(r.trips_count for r in rows),
         revenue=tot_rev,
-        fuel_cost=sum((r.fuel_cost for r in rows), Decimal("0.00")),
-        salary_cost=sum((r.salary_cost for r in rows), Decimal("0.00")),
-        repair_cost=sum((r.repair_cost for r in rows), Decimal("0.00")),
-        transport_cost=sum((r.transport_cost for r in rows), Decimal("0.00")),
-        subcontract_cost=sum((r.subcontract_cost for r in rows), Decimal("0.00")),
+        fuel_cost=sum((r.fuel_cost for r in rows), 0.00),
+        salary_cost=sum((r.salary_cost for r in rows), 0.00),
+        repair_cost=sum((r.repair_cost for r in rows), 0.00),
+        transport_cost=sum((r.transport_cost for r in rows), 0.00),
+        subcontract_cost=sum((r.subcontract_cost for r in rows), 0.00),
         direct_costs=tot_direct,
         fixed_overheads_total=tot_fixed,
         fixed_by_category=tot_fixed_cat,
@@ -205,15 +204,15 @@ async def build_consolidated_summary(
         total_overheads=tot_ovh,
         total_expenses=tot_exp,
         gross_profit=tot_gross,
-        gross_margin_pct=float((tot_gross / tot_rev * 100).quantize(Decimal("0.1"))) if tot_rev > 0 else 0.0,
+        gross_margin_pct=round(tot_gross / tot_rev * 100, 1) if tot_rev > 0 else 0.0,
         operating_profit=tot_op,
-        operating_margin_pct=float((tot_op / tot_rev * 100).quantize(Decimal("0.1"))) if tot_rev > 0 else 0.0,
+        operating_margin_pct=round(tot_op / tot_rev * 100, 1) if tot_rev > 0 else 0.0,
         revenue_share_pct=100.0 if tot_rev > 0 else 0.0,
         profit_share_pct=100.0 if tot_op != 0 else 0.0,
-        profit_per_unit=(tot_op / tot_eq).quantize(Decimal("0.01")) if tot_eq else Decimal("0.00"),
-        revenue_per_hour=(tot_rev / tot_hours).quantize(Decimal("0.01")) if tot_hours > 0 else Decimal("0.00"),
-        total_cost_per_hour=(tot_exp / tot_hours).quantize(Decimal("0.01")) if tot_hours > 0 else Decimal("0.00"),
-        direct_cost_per_hour=(tot_direct / tot_hours).quantize(Decimal("0.01")) if tot_hours > 0 else Decimal("0.00"),
+        profit_per_unit=round(tot_op / tot_eq, 2) if tot_eq else 0.00,
+        revenue_per_hour=round(tot_rev / tot_hours, 2) if tot_hours > 0 else 0.00,
+        total_cost_per_hour=round(tot_exp / tot_hours, 2) if tot_hours > 0 else 0.00,
+        direct_cost_per_hour=round(tot_direct / tot_hours, 2) if tot_hours > 0 else 0.00,
     )
     return ConsolidatedBranchSummary(
         period_label=period_label,

@@ -1,5 +1,4 @@
 from datetime import date
-from decimal import Decimal
 from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import Field
@@ -39,8 +38,8 @@ class LegalDocumentCreate(CamelModel):
     counterparty: str
     accounting_subject: AccountingSubjectId
     status: LegalDocStatus = LegalDocStatus.DRAFT
-    amount_rub: Decimal = Decimal("0.0")
-    dispute_amount_rub: Optional[Decimal] = None
+    amount_rub: float = 0.0
+    dispute_amount_rub: Optional[float] = None
     dispute_reason: Optional[str] = None
     linked_order_number: Optional[str] = None
     in_knowledge_base: bool = False
@@ -50,8 +49,8 @@ class LegalDocumentCreate(CamelModel):
 class LegalDocumentUpdate(CamelModel):
     title: Optional[str] = None
     status: Optional[LegalDocStatus] = None
-    amount_rub: Optional[Decimal] = None
-    dispute_amount_rub: Optional[Decimal] = None
+    amount_rub: Optional[float] = None
+    dispute_amount_rub: Optional[float] = None
     dispute_reason: Optional[str] = None
     content: Optional[str] = None
     action_details: Optional[str] = None

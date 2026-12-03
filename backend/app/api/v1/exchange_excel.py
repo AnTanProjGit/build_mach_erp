@@ -1,7 +1,6 @@
 import io
 import uuid
 from datetime import date
-from decimal import Decimal
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
@@ -240,7 +239,7 @@ async def import_excel(
             st_raw = str(row[4] or "available")
             st = EquipmentStatusEnum(st_raw) if st_raw in {s.value for s in EquipmentStatusEnum} else EquipmentStatusEnum.available
             site = str(row[5]) if len(row) > 5 and row[5] else None
-            hours = Decimal(str(row[6] or 0)) if len(row) > 6 else Decimal("0.0")
+            hours = float(str(row[6] or 0)) if len(row) > 6 else 0.0
 
             existing_eq = (
                 await db.execute(

@@ -1,5 +1,4 @@
 from datetime import date, datetime
-from decimal import Decimal
 from typing import Optional
 
 from pydantic import Field
@@ -23,18 +22,18 @@ class ShiftReportCreate(CamelModel):
     shift_start_time: Optional[str] = None
     work_start_time: Optional[str] = None
     work_end_time: Optional[str] = None
-    relocation_hours: Optional[Decimal] = Decimal("0.0")
-    start_hours: Decimal = Field(..., ge=0)
-    end_hours: Decimal = Field(..., ge=0)
-    downtime_hours: Decimal = Field(default=Decimal("0.0"), ge=0)
+    relocation_hours: Optional[float] = 0.0
+    start_hours: float = Field(..., ge=0)
+    end_hours: float = Field(..., ge=0)
+    downtime_hours: float = Field(default=0.0, ge=0)
     downtime_reason: Optional[str] = None
-    mileage_km: Optional[Decimal] = Field(default=None, ge=0)
+    mileage_km: Optional[float] = Field(default=None, ge=0)
     trips_count: Optional[int] = Field(default=None, ge=0)
-    fuel_liters_added: Decimal = Field(..., ge=0)
+    fuel_liters_added: float = Field(..., ge=0)
     payment_category: Optional[PaymentCategory] = PaymentCategory.FUEL_OWN_TANK
     payment_target_equipment_id: Optional[str] = None
-    payment_amount_rub: Optional[Decimal] = Field(default=None, ge=0)
-    subcontract_cost_rub: Optional[Decimal] = Field(default=Decimal("0.0"), ge=0)
+    payment_amount_rub: Optional[float] = Field(default=None, ge=0)
+    subcontract_cost_rub: Optional[float] = Field(default=0.0, ge=0)
     payment_comment: Optional[str] = None
     chat_note: Optional[str] = None
     waybill_generated: bool = False
@@ -44,10 +43,10 @@ class ShiftReportCreate(CamelModel):
 
 class ShiftModerateRequest(CamelModel):
     operator_name: Optional[str] = None
-    work_hours: Optional[Decimal] = Field(default=None, ge=0, le=24)
-    downtime_hours: Optional[Decimal] = Field(default=None, ge=0, le=24)
-    fuel_liters_added: Optional[Decimal] = Field(default=None, ge=0)
-    calculated_salary: Optional[Decimal] = Field(default=None, ge=0)
+    work_hours: Optional[float] = Field(default=None, ge=0, le=24)
+    downtime_hours: Optional[float] = Field(default=None, ge=0, le=24)
+    fuel_liters_added: Optional[float] = Field(default=None, ge=0)
+    calculated_salary: Optional[float] = Field(default=None, ge=0)
     status: Optional[ShiftStatus] = None
     anomaly_message: Optional[str] = None
     chat_note: Optional[str] = None
@@ -72,20 +71,20 @@ class ShiftReportResponse(CamelModel):
     shift_start_time: Optional[str] = None
     work_start_time: Optional[str] = None
     work_end_time: Optional[str] = None
-    relocation_hours: Optional[Decimal] = None
-    start_hours: Decimal
-    end_hours: Decimal
-    work_hours: Decimal
-    downtime_hours: Decimal
+    relocation_hours: Optional[float] = None
+    start_hours: float
+    end_hours: float
+    work_hours: float
+    downtime_hours: float
     downtime_reason: Optional[str] = None
-    mileage_km: Optional[Decimal] = None
+    mileage_km: Optional[float] = None
     trips_count: Optional[int] = None
-    fuel_liters_added: Decimal
-    fuel_hourly_calculated: Decimal
+    fuel_liters_added: float
+    fuel_hourly_calculated: float
     payment_category: Optional[PaymentCategory] = None
     payment_target_equipment_id: Optional[str] = None
-    payment_amount_rub: Optional[Decimal] = None
-    subcontract_cost_rub: Optional[Decimal] = None
+    payment_amount_rub: Optional[float] = None
+    subcontract_cost_rub: Optional[float] = None
     payment_comment: Optional[str] = None
     chat_note: Optional[str] = None
     waybill_generated: Optional[bool] = None
@@ -93,5 +92,5 @@ class ShiftReportResponse(CamelModel):
     photo_verified: bool
     status: ShiftStatus
     anomaly_message: Optional[str] = None
-    calculated_salary: Decimal
+    calculated_salary: float
     created_at: Optional[datetime] = None

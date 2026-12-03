@@ -1,5 +1,4 @@
 from datetime import timezone
-from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy import select
@@ -44,9 +43,9 @@ from app.schemas.drivers import DriverProfileResponse, DriverReplacementRecord
 
 
 def serialize_order(order: RentalOrder, equipment_name: Optional[str] = None) -> RentalOrderResponse:
-    total = order.total_amount or Decimal("0.00")
-    paid = order.paid_amount or Decimal("0.00")
-    debt = max(Decimal("0.00"), total - paid)
+    total = order.total_amount or 0.00
+    paid = order.paid_amount or 0.00
+    debt = max(0.00, total - paid)
     return RentalOrderResponse(
         id=order.id,
         branch_id=order.branch_id,
@@ -234,7 +233,7 @@ async def build_driver_profiles(
                 phone=d.phone,
                 max_linked=d.max_linked,
                 card_last4=card.card_last4 if card else None,
-                card_limit_rub=card.monthly_limit_rub if card else Decimal("150000.00"),
+                card_limit_rub=card.monthly_limit_rub if card else 150000.0,
                 assigned_equipment_ids=eq_by_driver.get(d.id, []),
                 shift_roster=d.shift_roster.value,
                 needs_replacement=d.needs_replacement,

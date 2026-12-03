@@ -1,6 +1,5 @@
 import uuid
 from datetime import datetime, timezone
-from decimal import Decimal
 from typing import Optional
 
 from fastapi import HTTPException
@@ -29,10 +28,10 @@ from app.models.forms import ClosingDocument
 from app.schemas.crm_erp import ClosingDocumentRecord, StatusNotificationItem
 
 
-def calculate_vat(total_amount: Decimal, subject: AccountingSubjectEnum) -> Decimal:
+def calculate_vat(total_amount: float, subject: AccountingSubjectEnum) -> float:
     if subject == AccountingSubjectEnum.ooo_specialtech:
-        return (total_amount * Decimal("20") / Decimal("120")).quantize(Decimal("0.01"))
-    return Decimal("0.00")
+        return round(total_amount * 20.0 / 120.0, 2)
+    return 0.00
 
 
 def serialize_closing_doc(doc: ClosingDocument) -> ClosingDocumentRecord:
@@ -234,8 +233,8 @@ async def sync_closing_doc_to_source_and_legal(
                 deal.paid_amount = record.paid_amount_rub
         if record.total_amount_rub > 0:
             deal.estimated_amount = record.total_amount_rub
-            paid = deal.paid_amount or Decimal("0.00")
-            deal.debt_amount = max(Decimal("0.00"), deal.estimated_amount - paid)
+            paid = deal.paid_amount or 0.00
+            deal.debt_amount = max(0.00, deal.estimated_amount - paid)
             if deal.stage == CRMStageEnum.completed and deal.debt_amount > 0:
                 deal.stage = CRMStageEnum.active
                 deal.completed_at = None

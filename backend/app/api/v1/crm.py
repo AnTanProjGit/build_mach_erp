@@ -1,6 +1,5 @@
 import uuid
 from datetime import date, datetime, timezone
-from decimal import Decimal
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -45,7 +44,7 @@ router = APIRouter(prefix="/crm", tags=["CRM Deals & Kanban"])
 
 
 class CloseDealVolumeRequest(CamelModel):
-    volume_hours: Decimal
+    volume_hours: float
 
 
 @router.get("/deals/kanban")
@@ -112,7 +111,7 @@ async def create_deal(
             else AccountingSubjectEnum.ip_specialtechnica
         )
     )
-    est = (Decimal(payload.hours_requested) * payload.hourly_rate_agreed).quantize(Decimal("0.01"))
+    est = round(float(payload.hours_requested) * payload.hourly_rate_agreed, 2)
 
     deal = CRMDeal(
         id=f"deal-{uuid.uuid4().hex[:8]}",
@@ -135,8 +134,8 @@ async def create_deal(
         hourly_rate_agreed=payload.hourly_rate_agreed,
         estimated_amount=est,
         stage=CRMStageEnum.lead,
-        debt_amount=Decimal("0.00"),
-        paid_amount=Decimal("0.00"),
+        debt_amount=0.00,
+        paid_amount=0.00,
         site_address=payload.site_address,
         doc_date=date.today(),
         manager=payload.manager,
@@ -251,7 +250,7 @@ async def close_deal_volume_endpoint(
     act_prefix = derive_act_services_prefix(ks2_prefix)
     suffix = deal.id[-4:].upper()
     today = date.today()
-    total_rub = (payload.volume_hours * deal.hourly_rate_agreed).quantize(Decimal("0.01"))
+    total_rub = round(payload.volume_hours * deal.hourly_rate_agreed, 2)
     vat_rub = calculate_vat(total_rub, deal.accounting_subject)
     subj_id = AccountingSubjectId(deal.accounting_subject.value)
     eq_name = deal.equipment_type.value

@@ -1,5 +1,5 @@
 import uuid
-from decimal import Decimal
+from datetime import date, datetime, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -334,7 +334,7 @@ async def create_subrent_shift(
     cost_rub = (
         payload.subcontract_cost_rub
         if payload.subcontract_cost_rub is not None
-        else (payload.worked_hours * contract.hourly_cost_rub).quantize(Decimal("0.01"))
+        else round(payload.worked_hours * contract.hourly_cost_rub, 2)
     )
 
     row = SubrentShift(
@@ -370,7 +370,7 @@ async def create_subrent_shift(
                 period_month=payload.doc_date.month,
                 period_year=payload.doc_date.year,
                 accrued_rub=cost_rub,
-                paid_rub=Decimal("0.00"),
+                paid_rub=0.00,
             )
         )
 
@@ -422,7 +422,7 @@ async def list_subrent_settlements(
             period_year=s.period_year,
             accrued_rub=s.accrued_rub,
             paid_rub=s.paid_rub,
-            debt_rub=max(Decimal("0.00"), s.accrued_rub - s.paid_rub),
+            debt_rub=max(0.00, s.accrued_rub - s.paid_rub),
         )
         for s in rows
     ]
@@ -445,7 +445,7 @@ async def pay_subrent_settlement(
     if not row:
         raise HTTPException(status_code=404, detail="Запись взаиморасчёта не найдена")
     enforce_branch_scope(current_user, row.branch_id)
-    row.paid_rub = (row.paid_rub + payload.amount_rub).quantize(Decimal("0.01"))
+    row.paid_rub = round(row.paid_rub + payload.amount_rub, 2)
     await db.commit()
     await db.refresh(row)
 
@@ -466,5 +466,5 @@ async def pay_subrent_settlement(
         period_year=row.period_year,
         accrued_rub=row.accrued_rub,
         paid_rub=row.paid_rub,
-        debt_rub=max(Decimal("0.00"), row.accrued_rub - row.paid_rub),
+        debt_rub=max(0.00, row.accrued_rub - row.paid_rub),
     )

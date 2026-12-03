@@ -1,6 +1,5 @@
 import uuid
 from datetime import date, datetime
-from decimal import Decimal
 from typing import Any, Dict, Optional
 
 from sqlalchemy import (
@@ -9,9 +8,9 @@ from sqlalchemy import (
     Date,
     DateTime,
     Enum as PgEnum,
+    Float,
     ForeignKey,
     Integer,
-    Numeric,
     SmallInteger,
     String,
     Text,
@@ -72,8 +71,8 @@ class Equipment(Base):
         default=EquipmentOwnershipEnum.own,
         nullable=False,
     )
-    purchase_price: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
-    current_value: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
+    purchase_price: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    current_value: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     status: Mapped[EquipmentStatusEnum] = mapped_column(
         PgEnum(EquipmentStatusEnum, name="equipment_status_enum", create_type=False),
         default=EquipmentStatusEnum.available,
@@ -84,21 +83,21 @@ class Equipment(Base):
     )
     assigned_site: Mapped[Optional[str]] = mapped_column(String(255))
     assigned_operator: Mapped[Optional[str]] = mapped_column(String(150))
-    current_hours: Mapped[Decimal] = mapped_column(Numeric(10, 1), default=Decimal("0.0"), nullable=False)
-    month_hours: Mapped[Decimal] = mapped_column(Numeric(10, 1), default=Decimal("0.0"), nullable=False)
-    mileage_km_month: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 1), default=Decimal("0.0"))
+    current_hours: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    month_hours: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    mileage_km_month: Mapped[Optional[float]] = mapped_column(Float, default=0.0)
     trips_month: Mapped[Optional[int]] = mapped_column(Integer)
-    hourly_rate: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"), nullable=False)
-    fuel_rate_hour: Mapped[Decimal] = mapped_column(Numeric(8, 2), default=Decimal("15.00"), nullable=False)
-    fuel_cost_month: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
-    driver_salary_month: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
-    repair_cost_month: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
-    transport_cost_month: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
-    subcontract_cost_month: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
-    overheads_allocated: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
-    revenue_month: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
-    downtime_hours_month: Mapped[Decimal] = mapped_column(Numeric(10, 1), default=Decimal("0.0"), nullable=False)
-    next_maintenance_in_hours: Mapped[Decimal] = mapped_column(Numeric(10, 1), default=Decimal("250.0"), nullable=False)
+    hourly_rate: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    fuel_rate_hour: Mapped[float] = mapped_column(Float, default=15.0, nullable=False)
+    fuel_cost_month: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    driver_salary_month: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    repair_cost_month: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    transport_cost_month: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    subcontract_cost_month: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    overheads_allocated: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    revenue_month: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    downtime_hours_month: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    next_maintenance_in_hours: Mapped[float] = mapped_column(Float, default=250.0, nullable=False)
     specs: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
     notes: Mapped[Optional[str]] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -114,9 +113,9 @@ class EquipmentTariff(Base):
         String(64), ForeignKey("fleet.equipment.id", ondelete="CASCADE"), nullable=False
     )
     valid_from: Mapped[date] = mapped_column(Date, nullable=False)
-    hourly_rate_rub: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
-    shift_rate_rub: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
-    fuel_norm_l_hour: Mapped[Decimal] = mapped_column(Numeric(8, 2), nullable=False)
+    hourly_rate_rub: Mapped[float] = mapped_column(Float, nullable=False)
+    shift_rate_rub: Mapped[Optional[float]] = mapped_column(Float)
+    fuel_norm_l_hour: Mapped[float] = mapped_column(Float, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
 
@@ -142,10 +141,10 @@ class EquipmentTelemetryDaily(Base):
     period_year: Mapped[int] = mapped_column(
         SmallInteger, Computed("EXTRACT(YEAR FROM doc_date)::SMALLINT", persisted=True)
     )
-    can_engine_hours: Mapped[Decimal] = mapped_column(Numeric(8, 2), default=Decimal("0.00"), nullable=False)
-    gps_mileage_km: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=Decimal("0.00"), nullable=False)
-    dut_fuel_consumed_l: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=Decimal("0.00"), nullable=False)
-    dut_fuel_drained_l: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=Decimal("0.00"), nullable=False)
+    can_engine_hours: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    gps_mileage_km: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    dut_fuel_consumed_l: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    dut_fuel_drained_l: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     idle_engine_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     geofence_violations: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     raw_payload: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)

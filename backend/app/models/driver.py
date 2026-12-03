@@ -1,6 +1,5 @@
 import uuid
 from datetime import date, datetime
-from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy import (
@@ -9,8 +8,8 @@ from sqlalchemy import (
     Date,
     DateTime,
     Enum as PgEnum,
+    Float,
     ForeignKey,
-    Numeric,
     SmallInteger,
     String,
     Text,
@@ -93,7 +92,7 @@ class DriverTimesheetDay(Base):
         default=TimesheetDayCodeEnum.Я,
         nullable=False,
     )
-    worked_hours: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("8.00"), nullable=False)
+    worked_hours: Mapped[float] = mapped_column(Float, default=8.0, nullable=False)
 
 
 class DriverCard(Base):
@@ -108,7 +107,7 @@ class DriverCard(Base):
     branch_id: Mapped[str] = mapped_column(String(64), ForeignKey("branch.branches.id"), nullable=False)
     driver_id: Mapped[str] = mapped_column(String(64), nullable=False)
     card_last4: Mapped[str] = mapped_column(String(4), nullable=False)
-    monthly_limit_rub: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("150000.00"), nullable=False)
+    monthly_limit_rub: Mapped[float] = mapped_column(Float, default=150000.0, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
 
@@ -141,8 +140,8 @@ class DriverCardTransaction(Base):
         PgEnum(PaymentCategoryEnum, name="payment_category_enum", create_type=False),
         nullable=False,
     )
-    liters: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2))
-    amount_rub: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    liters: Mapped[Optional[float]] = mapped_column(Float)
+    amount_rub: Mapped[float] = mapped_column(Float, nullable=False)
     reallocated_to_target: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     site_name: Mapped[Optional[str]] = mapped_column(String(255))
     comment: Mapped[Optional[str]] = mapped_column(Text)
@@ -163,8 +162,8 @@ class DriverPayrollMonthly(Base):
     )
     period_month: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     period_year: Mapped[int] = mapped_column(SmallInteger, nullable=False)
-    total_hours: Mapped[Decimal] = mapped_column(Numeric(8, 2), default=Decimal("0.00"), nullable=False)
-    accrued_salary_rub: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
-    card_balance_rub: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
-    fuel_discrepancy_rub: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
+    total_hours: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    accrued_salary_rub: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    card_balance_rub: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    fuel_discrepancy_rub: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     reconciled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

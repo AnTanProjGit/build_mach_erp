@@ -2,7 +2,6 @@ import html
 import io
 import uuid
 from datetime import datetime, timezone
-from decimal import Decimal
 from typing import List, Optional
 
 from docx import Document as DocxDocument
@@ -121,7 +120,7 @@ async def close_volume_endpoint(
     meta = await _load_source_meta(db, payload.source_type, payload.source_id)
     enforce_branch_scope(current_user, meta["branch_id"])
 
-    total_rub = (payload.quantity * payload.rate_rub).quantize(Decimal("0.01"))
+    total_rub = round(payload.quantity * payload.rate_rub, 2)
     subj_enum = AccountingSubjectEnum(payload.accounting_subject.value)
     vat_rub = calculate_vat(total_rub, subj_enum)
 
@@ -247,7 +246,7 @@ async def issue_invoice(
     meta = await _load_source_meta(db, payload.source_type, payload.source_id)
     enforce_branch_scope(current_user, meta["branch_id"])
 
-    total_rub = (payload.quantity * payload.rate_rub).quantize(Decimal("0.01"))
+    total_rub = round(payload.quantity * payload.rate_rub, 2)
     vat_rub = calculate_vat(total_rub, AccountingSubjectEnum(payload.accounting_subject.value))
 
     inv_rec = ClosingDocumentRecord(
@@ -305,7 +304,7 @@ async def update_invoice_status(
         order.invoice_status = inv_enum
         order.paid_amount = payload.paid_amount_rub
         total = order.total_amount
-        debt = max(Decimal("0.00"), total - order.paid_amount)
+        debt = max(0.00, total - order.paid_amount)
         branch_id = order.branch_id
         entity_label = order.order_number
         client_name = order.client_name
@@ -318,7 +317,7 @@ async def update_invoice_status(
         deal.invoice_status = inv_enum
         deal.paid_amount = payload.paid_amount_rub
         total = deal.estimated_amount
-        debt = max(Decimal("0.00"), total - deal.paid_amount)
+        debt = max(0.00, total - deal.paid_amount)
         deal.debt_amount = debt
         if deal.stage == CRMStageEnum.completed and debt > 0:
             deal.stage = CRMStageEnum.active
@@ -444,11 +443,11 @@ async def replace_work_act_items(
 
     await db.execute(delete(WorkActItem).where(WorkActItem.closing_document_id == doc.id))
     created: List[WorkActItem] = []
-    total_qty = Decimal("0.00")
-    total_amount = Decimal("0.00")
+    total_qty = 0.00
+    total_amount = 0.00
 
     for item in items:
-        line_amt = (item.quantity * item.rate_rub).quantize(Decimal("0.01"))
+        line_amt = round(item.quantity * item.rate_rub, 2)
         row = WorkActItem(
             branch_id=doc.branch_id,
             closing_document_id=doc.id,
@@ -469,7 +468,7 @@ async def replace_work_act_items(
         doc.total_amount_rub = total_amount
         doc.vat_amount_rub = calculate_vat(total_amount, doc.accounting_subject)
         if total_qty > 0:
-            doc.rate_rub = (total_amount / total_qty).quantize(Decimal("0.01"))
+            doc.rate_rub = round(total_amount / total_qty, 2)
 
     await db.commit()
     for row in created:

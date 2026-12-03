@@ -2,7 +2,6 @@ import hmac
 import os
 import uuid
 from datetime import date, datetime, timezone
-from decimal import Decimal
 from pathlib import Path
 from typing import List, Literal, Optional
 
@@ -75,7 +74,7 @@ class MaxWebhookRequest(CamelModel):
     has_contract: bool = True
     equipment_type: Optional[EquipmentTypeEnum] = EquipmentTypeEnum.excavator
     hours_requested: int = 24
-    hourly_rate: Decimal = Decimal("3400.00")
+    hourly_rate: float = 3400.0
     site_address: str = "Объект заказчика"
     text: str = ""
     deal_id: Optional[str] = None
@@ -389,10 +388,10 @@ async def handle_max_webhook(
             equipment_type=payload.equipment_type or EquipmentTypeEnum.excavator,
             hours_requested=payload.hours_requested,
             hourly_rate_agreed=payload.hourly_rate,
-            estimated_amount=(Decimal(payload.hours_requested) * payload.hourly_rate).quantize(Decimal("0.01")),
+            estimated_amount=round(float(payload.hours_requested) * payload.hourly_rate, 2),
             stage=CRMStageEnum.lead,
-            debt_amount=Decimal("0.00"),
-            paid_amount=Decimal("0.00"),
+            debt_amount=0.00,
+            paid_amount=0.00,
             site_address=payload.site_address,
             doc_date=date.today(),
             manager="Бот MAX (автоприём)",

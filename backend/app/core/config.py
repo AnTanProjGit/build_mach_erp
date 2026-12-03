@@ -1,3 +1,4 @@
+import logging
 import secrets
 from functools import lru_cache
 from pathlib import Path
@@ -5,6 +6,8 @@ from typing import List
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+logger = logging.getLogger(__name__)
 
 
 class Settings(BaseSettings):
@@ -26,8 +29,9 @@ class Settings(BaseSettings):
     )
     sql_echo: bool = False
 
-    # Ephemeral random fallback in dev if JWT_SECRET_KEY is unset in environment
-    jwt_secret_key: str = Field(default_factory=lambda: secrets.token_urlsafe(32))
+    # JWT Secret — MUST be set via JWT_SECRET_KEY env var in production
+    # In dev, a random key is generated once per process restart
+    jwt_secret_key: str = ""
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
     refresh_token_expire_days: int = 7
@@ -68,5 +72,12 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     settings = Settings()
     if not settings.jwt_secret_key:
+        if settings.app_env == "production":
+            logger.warning(
+                "⚠️ JWT_SECRET_KEY не задан в production! "
+                "Все сессии будут сломаны при перезапуске. "
+                "Установите переменную окружения JWT_SECRET_KEY."
+            )
+        # Генерируем ключ один раз при запуске процесса (не каждый раз при запросе)
         settings.jwt_secret_key = secrets.token_urlsafe(32)
     return settings

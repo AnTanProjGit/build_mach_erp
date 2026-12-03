@@ -1,6 +1,5 @@
 import uuid
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal
 from typing import Tuple
 
 from fastapi import HTTPException, status
@@ -180,7 +179,7 @@ async def close_deal_shift(
         hours=payload.hours,
     )
     db.add(shift_log)
-    deal.closed_shift_hours_total = (deal.closed_shift_hours_total or Decimal("0.00")) + payload.hours
+    deal.closed_shift_hours_total = (deal.closed_shift_hours_total or 0.00) + payload.hours
 
     msg_id = f"msg-{uuid.uuid4().hex[:10]}"
     msg_text = (

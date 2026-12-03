@@ -1,5 +1,4 @@
 import uuid
-from decimal import Decimal
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -81,7 +80,7 @@ async def create_branch(
     )
     for item in payload.fixed_overheads:
         amt = (
-            sum((d.amount_rub for d in item.details), Decimal("0.00"))
+            sum((d.amount_rub for d in item.details), 0.00)
             if item.details
             else item.monthly_amount_rub
         )
@@ -170,7 +169,7 @@ async def update_branch(
         await db.execute(delete(BranchFixedOverhead).where(BranchFixedOverhead.branch_id == branch_id))
         for item in payload.fixed_overheads:
             amt = (
-                sum((d.amount_rub for d in item.details), Decimal("0.00"))
+                sum((d.amount_rub for d in item.details), 0.00)
                 if item.details
                 else item.monthly_amount_rub
             )
@@ -215,7 +214,7 @@ async def replace_branch_overheads(
 
     await db.execute(delete(BranchFixedOverhead).where(BranchFixedOverhead.branch_id == branch_id))
     for item in items:
-        amt = sum((d.amount_rub for d in item.details), Decimal("0.00")) if item.details else item.monthly_amount_rub
+        amt = sum((d.amount_rub for d in item.details), 0.00) if item.details else item.monthly_amount_rub
         ovh = BranchFixedOverhead(
             id=item.id or f"ovh-{uuid.uuid4().hex[:8]}",
             branch_id=branch_id,
@@ -345,7 +344,7 @@ async def save_overhead_details(
             )
         )
     if rows:
-        item.monthly_amount_rub = sum((r.amount_rub for r in rows), Decimal("0.00"))
+        item.monthly_amount_rub = sum((r.amount_rub for r in rows), 0.00)
     await db.commit()
     await db.refresh(item)
     details = [

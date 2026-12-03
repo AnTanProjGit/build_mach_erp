@@ -1,6 +1,5 @@
 import uuid
 from datetime import date, datetime
-from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy import (
@@ -9,8 +8,8 @@ from sqlalchemy import (
     Date,
     DateTime,
     Enum as PgEnum,
+    Float,
     ForeignKey,
-    Numeric,
     SmallInteger,
     String,
     Text,
@@ -54,7 +53,7 @@ class AnomalyAlert(Base):
     period_year: Mapped[int] = mapped_column(
         SmallInteger, Computed("EXTRACT(YEAR FROM doc_date)::SMALLINT", persisted=True)
     )
-    impact_rubles: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 2), default=Decimal("0.00"))
+    impact_rubles: Mapped[Optional[float]] = mapped_column(Float, default=0.0)
     resolved: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -81,12 +80,12 @@ class FuelAuditLog(Base):
     period_year: Mapped[int] = mapped_column(
         SmallInteger, Computed("EXTRACT(YEAR FROM doc_date)::SMALLINT", persisted=True)
     )
-    norm_liters: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
-    fact_liters: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
-    deviation_liters: Mapped[Decimal] = mapped_column(
-        Numeric(10, 2), Computed("fact_liters - norm_liters", persisted=True)
+    norm_liters: Mapped[float] = mapped_column(Float, nullable=False)
+    fact_liters: Mapped[float] = mapped_column(Float, nullable=False)
+    deviation_liters: Mapped[float] = mapped_column(
+        Float, Computed("fact_liters - norm_liters", persisted=True)
     )
-    deviation_rub: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"), nullable=False)
+    deviation_rub: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     driver_notified: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     driver_reported: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

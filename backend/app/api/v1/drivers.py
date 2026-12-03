@@ -1,6 +1,5 @@
 import uuid
 from datetime import date
-from decimal import Decimal
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -89,7 +88,7 @@ async def create_driver(
                 branch_id=payload.branch_id,
                 driver_id=driver_id,
                 card_last4=payload.card_last4,
-                monthly_limit_rub=payload.card_limit_rub or Decimal("150000.00"),
+                monthly_limit_rub=payload.card_limit_rub or 150000.0,
                 is_active=True,
             )
         )
@@ -107,7 +106,7 @@ async def create_driver(
 
     for iso_day, code in payload.timesheet_days.items():
         d_val = date.fromisoformat(iso_day)
-        hours = Decimal("10.00") if code.value in ("Я", "Н") else Decimal("0.00")
+        hours = 10.0 if code.value in ("Я", "Н") else 0.00
         db.add(
             DriverTimesheetDay(
                 branch_id=payload.branch_id,
@@ -167,7 +166,7 @@ async def update_driver(
                     branch_id=drv.branch_id,
                     driver_id=driver_id,
                     card_last4=payload.card_last4,
-                    monthly_limit_rub=payload.card_limit_rub or Decimal("150000.00"),
+                    monthly_limit_rub=payload.card_limit_rub or 150000.0,
                     is_active=True,
                 )
             )
@@ -202,7 +201,7 @@ async def update_driver(
     if payload.timesheet_days is not None:
         for iso_day, code in payload.timesheet_days.items():
             d_val = date.fromisoformat(iso_day)
-            hours = Decimal("10.00") if code.value in ("Я", "Н") else Decimal("0.00")
+            hours = 10.0 if code.value in ("Я", "Н") else 0.00
             day_row = (
                 await db.execute(
                     select(DriverTimesheetDay).where(
@@ -298,7 +297,7 @@ async def update_driver_timesheet(
     has_sick = False
     for iso_day, code in payload.days.items():
         d_val = date.fromisoformat(iso_day)
-        hours = Decimal("10.00") if code.value in ("Я", "Н") else Decimal("0.00")
+        hours = 10.0 if code.value in ("Я", "Н") else 0.00
         if code.value == "Б":
             has_sick = True
         row = (
@@ -443,12 +442,12 @@ async def recalculate_driver_payroll_monthly(
     results: List[DriverPayrollMonthlyResponse] = []
     for drv in drivers:
         drv_shifts = [s for s in shifts if s.driver_id == drv.id or s.operator_name == drv.name]
-        total_hours = sum((s.work_hours for s in drv_shifts), Decimal("0.00"))
-        accrued_salary = sum((s.calculated_salary for s in drv_shifts), Decimal("0.00"))
-        spent = sum((t.amount_rub for t in txs if t.driver_id == drv.id), Decimal("0.00"))
-        card_limit = card_by_driver.get(drv.id, Decimal("0.00"))
-        card_balance = (card_limit - spent).quantize(Decimal("0.01"))
-        fuel_disc = sum((a.deviation_rub for a in audits if a.driver_id == drv.id), Decimal("0.00"))
+        total_hours = sum((s.work_hours for s in drv_shifts), 0.00)
+        accrued_salary = sum((s.calculated_salary for s in drv_shifts), 0.00)
+        spent = sum((t.amount_rub for t in txs if t.driver_id == drv.id), 0.00)
+        card_limit = card_by_driver.get(drv.id, 0.00)
+        card_balance = round(card_limit - spent, 2)
+        fuel_disc = sum((a.deviation_rub for a in audits if a.driver_id == drv.id), 0.00)
 
         row = (
             await db.execute(

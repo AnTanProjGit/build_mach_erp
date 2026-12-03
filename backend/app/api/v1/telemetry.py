@@ -1,7 +1,6 @@
 import ipaddress
 import uuid
 from datetime import date, datetime, timezone
-from decimal import Decimal
 from typing import Optional
 from urllib.parse import urlparse
 
@@ -31,10 +30,10 @@ router = APIRouter(prefix="/telemetry", tags=["GLONASS, DUT & CAN Telemetry"])
 class TelemetryWebhookPacket(CamelModel):
     equipment_id: str
     doc_date: Optional[date] = None
-    can_engine_hours: Decimal = Decimal("0.00")
-    gps_mileage_km: Decimal = Decimal("0.00")
-    dut_fuel_consumed_l: Decimal = Decimal("0.00")
-    dut_fuel_drained_l: Decimal = Decimal("0.00")
+    can_engine_hours: float = 0.00
+    gps_mileage_km: float = 0.00
+    dut_fuel_consumed_l: float = 0.00
+    dut_fuel_drained_l: float = 0.00
     idle_engine_minutes: int = 0
     geofence_violations: int = 0
 
@@ -198,7 +197,7 @@ async def ingest_telemetry_packet(
         )
 
     cfg = (await db.execute(select(SystemAdminConfigModel).where(SystemAdminConfigModel.id == 1))).scalar_one_or_none()
-    drain_threshold = Decimal(str((cfg.telemetry_sensors_config or {}).get("fuelDrainThresholdLiters", 15.0))) if cfg else Decimal("15.0")
+    drain_threshold = float(str((cfg.telemetry_sensors_config or {}).get("fuelDrainThresholdLiters", 15.0))) if cfg else 15.0
     alert_created = False
     if payload.dut_fuel_drained_l >= drain_threshold:
         alert_created = True
@@ -213,7 +212,7 @@ async def ingest_telemetry_packet(
                 description=f"По данным телематики зафиксировано падение уровня топлива на {payload.dut_fuel_drained_l} л.",
                 equipment_name=f"[{eq.inventory_number}] {eq.name}",
                 doc_date=d,
-                impact_rubles=(payload.dut_fuel_drained_l * Decimal("65.00")).quantize(Decimal("0.01")),
+                impact_rubles=round(payload.dut_fuel_drained_l * 65.0, 2),
             )
         )
         db.add(
@@ -221,9 +220,9 @@ async def ingest_telemetry_packet(
                 branch_id=eq.branch_id,
                 equipment_id=eq.id,
                 doc_date=d,
-                norm_liters=Decimal("0.00"),
+                norm_liters=0.00,
                 fact_liters=payload.dut_fuel_drained_l,
-                deviation_rub=(payload.dut_fuel_drained_l * Decimal("65.00")).quantize(Decimal("0.01")),
+                deviation_rub=round(payload.dut_fuel_drained_l * 65.0, 2),
                 driver_notified=True,
                 driver_reported=False,
             )

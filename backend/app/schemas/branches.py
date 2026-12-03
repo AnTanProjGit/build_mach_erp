@@ -1,4 +1,3 @@
-from decimal import Decimal
 from typing import List, Optional
 
 from pydantic import Field
@@ -28,14 +27,14 @@ class BranchOverheadDetailRow(CamelModel):
     id: str
     title: str
     basis: Optional[str] = None
-    amount_rub: Decimal = Field(..., ge=0)
+    amount_rub: float = Field(..., ge=0)
 
 
 class BranchFixedOverheadItem(CamelModel):
     id: str
     category: BranchOverheadCategory
     name: str
-    monthly_amount_rub: Decimal = Field(..., ge=0)
+    monthly_amount_rub: float = Field(..., ge=0)
     note: Optional[str] = None
     hidden: bool = False
     details: Optional[List[BranchOverheadDetailRow]] = None
@@ -73,4 +72,4 @@ class FleetBranchUpdate(CamelModel):
 
 class FleetBranchResponse(FleetBranchCreate):
     id: str
-    fixed_overheads_total_rub: Decimal = Decimal("0.00")
+    fixed_overheads_total_rub: float = 0.00

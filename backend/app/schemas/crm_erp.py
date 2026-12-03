@@ -1,5 +1,4 @@
 from datetime import date, datetime
-from decimal import Decimal
 from typing import Dict, List, Literal, Optional
 
 from pydantic import Field
@@ -55,14 +54,14 @@ class DealShiftLog(CamelModel):
     id: str
     date: date
     shift_slot: Literal[1, 2]
-    hours: Decimal = Field(..., ge=1, le=12)
+    hours: float = Field(..., ge=1, le=12)
     closed_at: datetime
 
 
 class CloseDealShiftRequest(CamelModel):
     date: date
     shift_slot: Literal[1, 2]
-    hours: Decimal = Field(..., ge=1, le=12)
+    hours: float = Field(..., ge=1, le=12)
 
 
 class CRMDealCreate(CamelModel):
@@ -83,7 +82,7 @@ class CRMDealCreate(CamelModel):
     ] = "default_single"
     hours_requested: int = Field(..., gt=0)
     shifts_requested: Optional[int] = Field(default=None, ge=1)
-    hourly_rate_agreed: Decimal = Field(..., gt=0)
+    hourly_rate_agreed: float = Field(..., gt=0)
     site_address: str
     manager: str
     attachments: List[ChatAttachment] = Field(default_factory=list)
@@ -106,10 +105,10 @@ class CRMDealUpdate(CamelModel):
     ] = None
     hours_requested: Optional[int] = Field(default=None, gt=0)
     shifts_requested: Optional[int] = Field(default=None, ge=1)
-    hourly_rate_agreed: Optional[Decimal] = Field(default=None, gt=0)
-    estimated_amount: Optional[Decimal] = Field(default=None, ge=0)
-    debt_amount: Optional[Decimal] = Field(default=None, ge=0)
-    paid_amount: Optional[Decimal] = Field(default=None, ge=0)
+    hourly_rate_agreed: Optional[float] = Field(default=None, gt=0)
+    estimated_amount: Optional[float] = Field(default=None, ge=0)
+    debt_amount: Optional[float] = Field(default=None, ge=0)
+    paid_amount: Optional[float] = Field(default=None, ge=0)
     site_address: Optional[str] = None
     manager: Optional[str] = None
     attachments: Optional[List[ChatAttachment]] = None
@@ -121,14 +120,14 @@ class CRMDealStagePatch(CamelModel):
 
 class CRMDealResponse(CRMDealCreate):
     id: str
-    estimated_amount: Decimal
+    estimated_amount: float
     stage: CRMStage
-    debt_amount: Decimal
-    paid_amount: Decimal = Decimal("0.0")
+    debt_amount: float
+    paid_amount: float = 0.0
     date_created: date
     shift_logs: List[DealShiftLog] = Field(default_factory=list)
-    closed_shift_hours_total: Optional[Decimal] = Decimal("0.0")
-    closed_volume_hours: Optional[Decimal] = None
+    closed_shift_hours_total: Optional[float] = 0.0
+    closed_volume_hours: Optional[float] = None
     act_signed: bool = False
     act_number: Optional[str] = None
     ks2_number: Optional[str] = None
@@ -159,7 +158,7 @@ class RentalOrderCreate(CamelModel):
     start_date: date
     end_date: date
     planned_hours: int = Field(..., ge=0)
-    hourly_rate: Decimal = Field(..., ge=0)
+    hourly_rate: float = Field(..., ge=0)
 
 
 class RentalOrderResponse(CamelModel):
@@ -177,12 +176,12 @@ class RentalOrderResponse(CamelModel):
     start_date: date
     end_date: date
     planned_hours: int
-    actual_hours: Decimal
-    closed_volume_hours: Optional[Decimal] = None
-    hourly_rate: Decimal
-    total_amount: Decimal
-    paid_amount: Decimal
-    debt_amount: Decimal
+    actual_hours: float
+    closed_volume_hours: Optional[float] = None
+    hourly_rate: float
+    total_amount: float
+    paid_amount: float
+    debt_amount: float
     act_signed: bool
     act_number: Optional[str] = None
     ks2_number: Optional[str] = None
@@ -216,15 +215,15 @@ class ClosingDocumentRecord(CamelModel):
     operator_name: str
     work_description: str
     unit_label: str = "маш.-час"
-    quantity: Decimal = Field(..., ge=0)
-    rate_rub: Decimal = Field(..., ge=0)
-    total_amount_rub: Decimal = Field(..., ge=0)
-    vat_amount_rub: Decimal = Field(..., ge=0)
+    quantity: float = Field(..., ge=0)
+    rate_rub: float = Field(..., ge=0)
+    total_amount_rub: float = Field(..., ge=0)
+    vat_amount_rub: float = Field(..., ge=0)
     accounting_subject: AccountingSubjectId
     saved_to_base: bool = True
     saved_at: Optional[datetime] = None
     invoice_status: Optional[InvoiceStatus] = None
-    paid_amount_rub: Optional[Decimal] = None
+    paid_amount_rub: Optional[float] = None
     printed_count: int = 0
     content_text: str
 
@@ -238,9 +237,9 @@ class CloseVolumeRequest(CamelModel):
     doc_date: date
     period_start: date
     period_end: date
-    quantity: Decimal = Field(..., gt=0)
+    quantity: float = Field(..., gt=0)
     unit_label: str = "маш.-час"
-    rate_rub: Decimal = Field(..., ge=0)
+    rate_rub: float = Field(..., ge=0)
     work_description: str
     accounting_subject: AccountingSubjectId
 
@@ -252,18 +251,18 @@ class IssueInvoiceRequest(CamelModel):
     invoice_date: date
     period_start: date
     period_end: date
-    quantity: Decimal = Field(..., gt=0)
+    quantity: float = Field(..., gt=0)
     unit_label: str = "маш.-час"
-    rate_rub: Decimal = Field(..., ge=0)
+    rate_rub: float = Field(..., ge=0)
     work_description: str
     accounting_subject: AccountingSubjectId
     invoice_status: InvoiceStatus = InvoiceStatus.ISSUED
-    paid_amount_rub: Decimal = Field(default=Decimal("0.0"), ge=0)
+    paid_amount_rub: float = Field(default=0.0, ge=0)
 
 
 class UpdateInvoiceStatusRequest(CamelModel):
     invoice_status: InvoiceStatus
-    paid_amount_rub: Decimal = Field(..., ge=0)
+    paid_amount_rub: float = Field(..., ge=0)
 
 
 class StatusNotificationSettingsSchema(CamelModel):
@@ -295,33 +294,33 @@ class BranchPeriodFinancials(CamelModel):
     branch_name: str
     equipment_count: int
     rented_count: int
-    hours: Decimal
-    downtime_hours: Decimal = Decimal("0.0")
+    hours: float
+    downtime_hours: float = 0.0
     utilization_pct: float
-    mileage_km: Decimal = Decimal("0.0")
+    mileage_km: float = 0.0
     trips_count: int = 0
-    revenue: Decimal
-    fuel_cost: Decimal
-    salary_cost: Decimal
-    repair_cost: Decimal
-    transport_cost: Decimal
-    subcontract_cost: Decimal
-    direct_costs: Decimal
-    fixed_overheads_total: Decimal
-    fixed_by_category: Dict[BranchOverheadCategory, Decimal]
-    equipment_overheads: Decimal
-    total_overheads: Decimal
-    total_expenses: Decimal
-    gross_profit: Decimal
+    revenue: float
+    fuel_cost: float
+    salary_cost: float
+    repair_cost: float
+    transport_cost: float
+    subcontract_cost: float
+    direct_costs: float
+    fixed_overheads_total: float
+    fixed_by_category: Dict[BranchOverheadCategory, float]
+    equipment_overheads: float
+    total_overheads: float
+    total_expenses: float
+    gross_profit: float
     gross_margin_pct: float
-    operating_profit: Decimal
+    operating_profit: float
     operating_margin_pct: float
     revenue_share_pct: float
     profit_share_pct: float
-    profit_per_unit: Decimal
-    revenue_per_hour: Decimal
-    total_cost_per_hour: Decimal
-    direct_cost_per_hour: Decimal = Decimal("0.0")
+    profit_per_unit: float
+    revenue_per_hour: float
+    total_cost_per_hour: float
+    direct_cost_per_hour: float = 0.0
 
 
 class ConsolidatedBranchSummary(CamelModel):
@@ -353,15 +352,15 @@ class BranchCustomerRowResponse(CamelModel):
     has_contract: bool
     deals_count: int
     orders_count: int
-    total_hours_worked: Decimal
+    total_hours_worked: float
     last_contract_number: str
     last_contract_caption: str
     latest_order_number: Optional[str] = None
     latest_deal_id: Optional[str] = None
     is_active: bool
     status_detail: str
-    turnover_rub: Decimal
-    paid_rub: Decimal
-    debt_rub: Decimal
+    turnover_rub: float
+    paid_rub: float
+    debt_rub: float
     subject_id: AccountingSubjectId
     manager_name: str

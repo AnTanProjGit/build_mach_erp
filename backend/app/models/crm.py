@@ -1,6 +1,5 @@
 import uuid
 from datetime import date, datetime
-from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy import (
@@ -9,9 +8,9 @@ from sqlalchemy import (
     Date,
     DateTime,
     Enum as PgEnum,
+    Float,
     ForeignKey,
     Integer,
-    Numeric,
     SmallInteger,
     String,
     Text,
@@ -70,15 +69,15 @@ class CRMDeal(Base):
     driver_assignment_mode: Mapped[Optional[str]] = mapped_column(String(32))
     hours_requested: Mapped[int] = mapped_column(Integer, nullable=False)
     shifts_requested: Mapped[Optional[int]] = mapped_column(Integer)
-    hourly_rate_agreed: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
-    estimated_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
+    hourly_rate_agreed: Mapped[float] = mapped_column(Float, nullable=False)
+    estimated_amount: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     stage: Mapped[CRMStageEnum] = mapped_column(
         PgEnum(CRMStageEnum, name="crm_stage_enum", create_type=False),
         default=CRMStageEnum.lead,
         nullable=False,
     )
-    debt_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
-    paid_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
+    debt_amount: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    paid_amount: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     site_address: Mapped[str] = mapped_column(Text, nullable=False)
     doc_date: Mapped[date] = mapped_column(Date, nullable=False)
     period_day: Mapped[int] = mapped_column(
@@ -91,8 +90,8 @@ class CRMDeal(Base):
         SmallInteger, Computed("EXTRACT(YEAR FROM doc_date)::SMALLINT", persisted=True)
     )
     manager: Mapped[str] = mapped_column(String(150), nullable=False)
-    closed_shift_hours_total: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2), default=Decimal("0.00"))
-    closed_volume_hours: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2))
+    closed_shift_hours_total: Mapped[Optional[float]] = mapped_column(Float, default=0.0)
+    closed_volume_hours: Mapped[Optional[float]] = mapped_column(Float)
     act_signed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     act_number: Mapped[Optional[str]] = mapped_column(String(64))
     ks2_number: Mapped[Optional[str]] = mapped_column(String(64))
@@ -141,7 +140,7 @@ class DealShiftLog(Base):
         SmallInteger, Computed("EXTRACT(YEAR FROM doc_date)::SMALLINT", persisted=True)
     )
     shift_slot: Mapped[int] = mapped_column(SmallInteger, nullable=False)
-    hours: Mapped[Decimal] = mapped_column(Numeric(4, 1), nullable=False)
+    hours: Mapped[float] = mapped_column(Float, nullable=False)
     closed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     deal: Mapped["CRMDeal"] = relationship(back_populates="shift_logs")

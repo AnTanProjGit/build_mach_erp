@@ -1,5 +1,4 @@
 from datetime import datetime
-from decimal import Decimal
 from typing import Dict, List, Literal, Optional
 
 from pydantic import EmailStr, Field
@@ -19,7 +18,7 @@ class DriverProfileBase(CamelModel):
     phone: str
     max_linked: bool = True
     card_last4: Optional[str] = Field(default=None, max_length=4)
-    card_limit_rub: Optional[Decimal] = Field(default=Decimal("150000.00"), ge=0)
+    card_limit_rub: Optional[float] = Field(default=150000.0, ge=0)
     assigned_equipment_ids: List[str] = Field(default_factory=list)
     shift_roster: DriverShiftRoster = DriverShiftRoster.SHIFT_1
     needs_replacement: bool = False
@@ -36,7 +35,7 @@ class DriverProfileUpdate(CamelModel):
     phone: Optional[str] = None
     max_linked: Optional[bool] = None
     card_last4: Optional[str] = Field(default=None, max_length=4)
-    card_limit_rub: Optional[Decimal] = Field(default=None, ge=0)
+    card_limit_rub: Optional[float] = Field(default=None, ge=0)
     assigned_equipment_ids: Optional[List[str]] = None
     shift_roster: Optional[DriverShiftRoster] = None
     needs_replacement: Optional[bool] = None
@@ -75,8 +74,8 @@ class DriverCardExpenseCreate(CamelModel):
     payment_category: PaymentCategory
     target_equipment_id: Optional[str] = None
     target_driver_id: Optional[str] = None
-    liters: Optional[Decimal] = Field(default=None, ge=0)
-    amount_rub: Decimal = Field(..., gt=0)
+    liters: Optional[float] = Field(default=None, ge=0)
+    amount_rub: float = Field(..., gt=0)
     site_name: str = Field(..., max_length=255)
     receipt_photo_url: Optional[str] = None
     comment: Optional[str] = None
@@ -85,8 +84,8 @@ class DriverCardExpenseCreate(CamelModel):
 class DriverCardExpenseResponse(DriverCardExpenseCreate):
     id: str
     reallocated_to_target: bool
-    source_driver_balance_rub: Decimal
-    target_driver_balance_rub: Optional[Decimal] = None
+    source_driver_balance_rub: float
+    target_driver_balance_rub: Optional[float] = None
     erp_crm_notified: bool
     created_at: datetime
 
@@ -126,13 +125,13 @@ class CustomerUpdate(CamelModel):
     corr_account: Optional[str] = None
     email: Optional[EmailStr] = None
     phone: Optional[str] = None
-    credit_limit: Optional[Decimal] = None
+    credit_limit: Optional[float] = None
     is_regular_max: Optional[bool] = None
     notes: Optional[str] = None
 
 
 class CustomerResponse(CustomerCreate):
     id: str
-    credit_limit: Decimal
-    current_debt: Decimal
+    credit_limit: float
+    current_debt: float
     reliability_score: int

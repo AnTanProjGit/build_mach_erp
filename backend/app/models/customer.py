@@ -1,6 +1,5 @@
 import uuid
 from datetime import datetime
-from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy import (
@@ -8,9 +7,9 @@ from sqlalchemy import (
     Computed,
     DateTime,
     Enum as PgEnum,
+    Float,
     ForeignKey,
     Integer,
-    Numeric,
     SmallInteger,
     String,
     Text,
@@ -55,8 +54,8 @@ class Client(Base):
     corr_account: Mapped[Optional[str]] = mapped_column(String(32))
     email: Mapped[Optional[str]] = mapped_column(CITEXT)
     phone: Mapped[Optional[str]] = mapped_column(String(40))
-    credit_limit: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("2000000.00"), nullable=False)
-    current_debt: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
+    credit_limit: Mapped[float] = mapped_column(Float, default=2000000.0, nullable=False)
+    current_debt: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     reliability_score: Mapped[int] = mapped_column(SmallInteger, default=85, nullable=False)
     is_regular_max: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     notes: Mapped[Optional[str]] = mapped_column(Text)
@@ -91,8 +90,8 @@ class ConstructionSite(Base):
     client_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     address: Mapped[str] = mapped_column(Text, nullable=False)
-    geo_lat: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 6))
-    geo_lng: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 6))
+    geo_lat: Mapped[Optional[float]] = mapped_column(Float)
+    geo_lng: Mapped[Optional[float]] = mapped_column(Float)
     geofence_radius_m: Mapped[int] = mapped_column(Integer, default=250, nullable=False)
     site_manager_name: Mapped[Optional[str]] = mapped_column(String(150))
     site_manager_phone: Mapped[Optional[str]] = mapped_column(String(40))
@@ -111,10 +110,10 @@ class ClientBalanceMonthly(Base):
     client_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     period_month: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     period_year: Mapped[int] = mapped_column(SmallInteger, nullable=False)
-    opening_debt_rub: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
-    accrued_rub: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
-    paid_rub: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
-    closing_debt_rub: Mapped[Decimal] = mapped_column(
-        Numeric(14, 2),
+    opening_debt_rub: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    accrued_rub: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    paid_rub: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    closing_debt_rub: Mapped[float] = mapped_column(
+        Float,
         Computed("opening_debt_rub + accrued_rub - paid_rub", persisted=True),
     )

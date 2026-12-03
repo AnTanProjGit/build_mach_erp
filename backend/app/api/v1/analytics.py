@@ -1,5 +1,4 @@
 from datetime import date as dt_date, datetime, timezone
-from decimal import Decimal
 from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -54,7 +53,7 @@ async def get_equipment_ranking(
         for sh in (await db.execute(sh_stmt)).scalars().all():
             shift_by_eq.setdefault(sh.equipment_id, []).append(sh)
 
-    mult = Decimal(_period_multiplier(mode, selected_month))
+    mult = float(_period_multiplier(mode, selected_month))
     main_equipment = []
     dump_trucks = []
 
@@ -62,24 +61,24 @@ async def get_equipment_ranking(
         dto = serialize_equipment(eq)
         if mode == "date" and selected_date:
             day_shifts = shift_by_eq.get(eq.id, [])
-            hours = sum((s.work_hours for s in day_shifts), Decimal("0.0"))
-            mileage_km = sum((s.mileage_km or Decimal("0.0") for s in day_shifts), Decimal("0.0"))
+            hours = sum((s.work_hours for s in day_shifts), 0.0)
+            mileage_km = sum((s.mileage_km or 0.0 for s in day_shifts), 0.0)
             trips_count = sum((s.trips_count or 0 for s in day_shifts))
-            revenue = (hours * eq.hourly_rate).quantize(Decimal("0.01"))
+            revenue = round(hours * eq.hourly_rate, 2)
             expenses = (
-                sum((s.calculated_salary + (s.payment_amount_rub or s.fuel_liters_added * Decimal("65")) for s in day_shifts), Decimal("0.00"))
-                + (eq.overheads_allocated / Decimal("30")).quantize(Decimal("0.01"))
+                sum((s.calculated_salary + (s.payment_amount_rub or s.fuel_liters_added * 65.0) for s in day_shifts), 0.00)
+                + (eq.overheads_allocated / 30.0)
             )
             profit = revenue - expenses
         else:
-            hours = (eq.month_hours * mult).quantize(Decimal("0.1"))
-            mileage_km = ((eq.mileage_km_month or Decimal("0.0")) * mult).quantize(Decimal("0.1"))
+            hours = round(eq.month_hours * mult, 1)
+            mileage_km = round((eq.mileage_km_month or 0.0) * mult, 1)
             trips_count = (eq.trips_month or 0) * int(mult)
-            revenue = (eq.revenue_month * mult).quantize(Decimal("0.01"))
-            expenses = ((dto.direct_costs_month + eq.overheads_allocated) * mult).quantize(Decimal("0.01"))
+            revenue = round(eq.revenue_month * mult, 2)
+            expenses = round((dto.direct_costs_month + eq.overheads_allocated) * mult, 2)
             profit = revenue - expenses
 
-        margin = float((profit / revenue * Decimal("100")).quantize(Decimal("0.1"))) if revenue > 0 else 0.0
+        margin = round(profit / revenue * 100.0, 1) if revenue > 0 else 0.0
         row = {
             "equipment": dto.model_dump(by_alias=True),
             "hours": float(hours),
@@ -115,24 +114,24 @@ async def get_direct_costs(
     if scoped and scoped != "all":
         stmt = stmt.where(Equipment.branch_id == scoped)
     equipments = (await db.execute(stmt)).scalars().all()
-    mult = Decimal("0.0333") if mode == "date" else Decimal(_period_multiplier(mode, selected_month))
+    mult = 0.0333 if mode == "date" else float(_period_multiplier(mode, selected_month))
 
-    fuel = sum((e.fuel_cost_month for e in equipments), Decimal("0.00")) * mult
-    salary = sum((e.driver_salary_month for e in equipments), Decimal("0.00")) * mult
-    repair = sum((e.repair_cost_month for e in equipments), Decimal("0.00")) * mult
-    transport = sum((e.transport_cost_month for e in equipments), Decimal("0.00")) * mult
-    subcontract = sum((e.subcontract_cost_month for e in equipments), Decimal("0.00")) * mult
+    fuel = sum((e.fuel_cost_month for e in equipments), 0.00) * mult
+    salary = sum((e.driver_salary_month for e in equipments), 0.00) * mult
+    repair = sum((e.repair_cost_month for e in equipments), 0.00) * mult
+    transport = sum((e.transport_cost_month for e in equipments), 0.00) * mult
+    subcontract = sum((e.subcontract_cost_month for e in equipments), 0.00) * mult
     total = fuel + salary + repair + transport + subcontract
-    total_hours = sum((e.month_hours for e in equipments), Decimal("0.0")) * mult
-    avg_cost = (total / total_hours).quantize(Decimal("0.01")) if total_hours > 0 else Decimal("0.00")
+    total_hours = sum((e.month_hours for e in equipments), 0.0) * mult
+    avg_cost = round(total / total_hours, 2) if total_hours > 0 else 0.00
     return {
-        "fuel_cost": float(fuel.quantize(Decimal("0.01"))),
-        "salary_cost": float(salary.quantize(Decimal("0.01"))),
-        "repair_cost": float(repair.quantize(Decimal("0.01"))),
-        "transport_cost": float(transport.quantize(Decimal("0.01"))),
-        "subcontract_cost": float(subcontract.quantize(Decimal("0.01"))),
-        "total_direct_costs": float(total.quantize(Decimal("0.01"))),
-        "total_hours": float(total_hours.quantize(Decimal("0.1"))),
+        "fuel_cost": round(fuel, 2),
+        "salary_cost": round(salary, 2),
+        "repair_cost": round(repair, 2),
+        "transport_cost": round(transport, 2),
+        "subcontract_cost": round(subcontract, 2),
+        "total_direct_costs": round(total, 2),
+        "total_hours": round(total_hours, 1),
         "avg_cost_per_hour": float(avg_cost),
     }
 
@@ -151,16 +150,16 @@ async def get_fixed_overheads(
     if scoped and scoped != "all":
         stmt = stmt.where(Branch.id == scoped)
     branches = (await db.execute(stmt)).scalars().all()
-    mult = Decimal(_period_multiplier(mode, selected_month))
+    mult = float(_period_multiplier(mode, selected_month))
     by_category: Dict[str, float] = {c.value: 0.0 for c in BranchOverheadCategory}
     items = []
-    total = Decimal("0.00")
+    total = 0.00
 
     for b in branches:
         for ovh in b.fixed_overheads or []:
             if ovh.hidden:
                 continue
-            amt = (ovh.monthly_amount_rub * mult).quantize(Decimal("0.01"))
+            amt = round(ovh.monthly_amount_rub * mult, 2)
             by_category[ovh.category.value] = round(by_category[ovh.category.value] + float(amt), 2)
             total += amt
             items.append(
@@ -231,16 +230,16 @@ async def get_branch_customers_catalog(
         c_orders = [o for o in orders if o.client_name == name]
         c_contracts = [ct for ct in contracts if ct.counterparty == name]
         sites = sorted({d.site_address for d in c_deals if d.site_address} | {o.site_address for o in c_orders if o.site_address})
-        hours_total = sum((d.closed_shift_hours_total or Decimal("0.0") for d in c_deals), Decimal("0.0")) + sum(
-            (o.actual_hours or Decimal("0.0") for o in c_orders), Decimal("0.0")
+        hours_total = sum((d.closed_shift_hours_total or 0.0 for d in c_deals), 0.0) + sum(
+            (o.actual_hours or 0.0 for o in c_orders), 0.0
         )
-        turnover = sum((d.estimated_amount for d in c_deals), Decimal("0.00")) + sum(
-            (o.total_amount for o in c_orders), Decimal("0.00")
+        turnover = sum((d.estimated_amount for d in c_deals), 0.00) + sum(
+            (o.total_amount for o in c_orders), 0.00
         )
-        paid = sum((d.paid_amount for d in c_deals), Decimal("0.00")) + sum(
-            (o.paid_amount for o in c_orders), Decimal("0.00")
+        paid = sum((d.paid_amount for d in c_deals), 0.00) + sum(
+            (o.paid_amount for o in c_orders), 0.00
         )
-        debt = max(Decimal("0.00"), turnover - paid)
+        debt = max(0.00, turnover - paid)
         last_ct = c_contracts[-1] if c_contracts else None
         is_active = any(d.stage.value == "active" for d in c_deals) or any(o.status.value == "active" for o in c_orders)
 
@@ -334,7 +333,7 @@ async def close_branch_period(
         raise HTTPException(status_code=404, detail="Участок не найден")
 
     equipments = (await db.execute(select(Equipment).where(Equipment.branch_id == scoped))).scalars().all()
-    total_rev = sum((e.revenue_month for e in equipments), Decimal("0.00"))
+    total_rev = sum((e.revenue_month for e in equipments), 0.00)
 
     ledger = (
         await db.execute(
@@ -415,11 +414,11 @@ async def close_branch_period(
     for client in clients:
         c_deals = [d for d in deals if d.client_name == client.name or d.client_id == client.id]
         c_orders = [o for o in orders if o.client_name == client.name or o.client_id == client.id]
-        accrued = sum((d.estimated_amount for d in c_deals), Decimal("0.00")) + sum(
-            (o.total_amount for o in c_orders), Decimal("0.00")
+        accrued = sum((d.estimated_amount for d in c_deals), 0.00) + sum(
+            (o.total_amount for o in c_orders), 0.00
         )
-        paid = sum((d.paid_amount for d in c_deals), Decimal("0.00")) + sum(
-            (o.paid_amount for o in c_orders), Decimal("0.00")
+        paid = sum((d.paid_amount for d in c_deals), 0.00) + sum(
+            (o.paid_amount for o in c_orders), 0.00
         )
         bal = (
             await db.execute(

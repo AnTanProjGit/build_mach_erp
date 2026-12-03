@@ -1,6 +1,5 @@
 import uuid
 from datetime import datetime, timezone
-from decimal import Decimal
 from typing import Optional
 
 from fastapi import HTTPException, status
@@ -28,18 +27,18 @@ from app.models.forms import ShiftReport, Waybill
 from app.schemas.timesheets import ShiftModerateRequest, ShiftReportCreate, ShiftReportResponse
 
 
-def _parse_time_diff_hours(shift_start: Optional[str], work_start: Optional[str]) -> Decimal:
+def _parse_time_diff_hours(shift_start: Optional[str], work_start: Optional[str]) -> float:
     if not shift_start or not work_start:
-        return Decimal("0.00")
+        return 0.00
     try:
         sh_h, sh_m = map(int, shift_start.split(":"))
         wk_h, wk_m = map(int, work_start.split(":"))
         diff_min = (wk_h * 60 + wk_m) - (sh_h * 60 + sh_m)
         if diff_min > 0:
-            return (Decimal(diff_min) / Decimal(60)).quantize(Decimal("0.01"))
+            return round(float(diff_min) / 60.0, 2)
     except (ValueError, TypeError):
         pass
-    return Decimal("0.00")
+    return 0.00
 
 
 def serialize_shift(shift: ShiftReport, equipment_name: str = "") -> ShiftReportResponse:
@@ -179,35 +178,35 @@ async def submit_shift_report(db: AsyncSession, payload: ShiftReportCreate) -> S
             )
 
     # 4. Calculate shift hours, relocation, salary, fuel rate
-    work_hours = max(Decimal("0.00"), payload.end_hours - payload.start_hours)
+    work_hours = max(0.00, payload.end_hours - payload.start_hours)
     reloc = (
         payload.relocation_hours
         if payload.relocation_hours is not None and payload.relocation_hours > 0
         else _parse_time_diff_hours(payload.shift_start_time, payload.work_start_time)
     )
-    hourly_wage = Decimal("700.00") if eq.equipment_type == EquipmentTypeEnum.crane else Decimal("550.00")
-    calculated_salary = ((work_hours + reloc) * hourly_wage).quantize(Decimal("0.01"))
+    hourly_wage = 700.0 if eq.equipment_type == EquipmentTypeEnum.crane else 550.0
+    calculated_salary = round((work_hours + reloc) * hourly_wage, 2)
     fuel_hourly = (
-        (payload.fuel_liters_added / work_hours).quantize(Decimal("0.01"))
+        round(payload.fuel_liters_added / work_hours, 2)
         if work_hours > 0
-        else Decimal("0.00")
+        else 0.00
     )
 
     # 5. Evaluate 5 non-blocking anomaly rules
     anomalies_found = []
     if payload.end_hours < payload.start_hours:
         anomalies_found.append("Конечные моточасы меньше начальных")
-    if work_hours > Decimal("24"):
+    if work_hours > 24.0:
         anomalies_found.append(f"Аномальная продолжительность смены: {work_hours} ч (> 24 ч)")
     if (
         payload.payment_category != PaymentCategoryEnum.fuel_for_equipment
         and work_hours > 0
-        and fuel_hourly > eq.fuel_rate_hour * Decimal("1.2")
+        and fuel_hourly > eq.fuel_rate_hour * 1.2
     ):
         anomalies_found.append(
             f"Перерасход ГСМ (+20%): {fuel_hourly} л/ч при норме {eq.fuel_rate_hour} л/ч"
         )
-    if payload.downtime_hours > Decimal("2") and not (payload.downtime_reason or "").strip():
+    if payload.downtime_hours > 2.0 and not (payload.downtime_reason or "").strip():
         anomalies_found.append("Простой более 2 ч без указания причины")
     if payload.payment_category == PaymentCategoryEnum.fuel_for_equipment and not payload.payment_target_equipment_id:
         anomalies_found.append("Выбран перелив ГСМ для техники парка, но не указана принимающая машина")
@@ -279,15 +278,15 @@ async def submit_shift_report(db: AsyncSession, payload: ShiftReportCreate) -> S
     expense_rub = (
         payload.payment_amount_rub
         if payload.payment_amount_rub is not None
-        else (payload.fuel_liters_added * Decimal("65.00")).quantize(Decimal("0.01"))
+        else round(payload.fuel_liters_added * 65.0, 2)
     )
     eq.current_hours += work_hours
     eq.month_hours += work_hours
-    eq.revenue_month += (work_hours * eq.hourly_rate).quantize(Decimal("0.01"))
-    eq.mileage_km_month = (eq.mileage_km_month or Decimal("0.0")) + (payload.mileage_km or Decimal("0.0"))
-    eq.next_maintenance_in_hours = max(Decimal("0.0"), eq.next_maintenance_in_hours - work_hours)
+    eq.revenue_month += round(work_hours * eq.hourly_rate, 2)
+    eq.mileage_km_month = (eq.mileage_km_month or 0.0) + (payload.mileage_km or 0.0)
+    eq.next_maintenance_in_hours = max(0.0, eq.next_maintenance_in_hours - work_hours)
     eq.driver_salary_month += calculated_salary
-    eq.subcontract_cost_month += payload.subcontract_cost_rub or Decimal("0.00")
+    eq.subcontract_cost_month += payload.subcontract_cost_rub or 0.00
     if eq.equipment_type == EquipmentTypeEnum.dump_truck:
         eq.trips_month = (eq.trips_month or 0) + (payload.trips_count or 0)
 
@@ -354,11 +353,11 @@ async def submit_shift_report(db: AsyncSession, payload: ShiftReportCreate) -> S
                 description=anomaly_message or "Отклонение в сменном рапорте",
                 equipment_name=f"[{eq.inventory_number}] {eq.name}",
                 doc_date=payload.date,
-                impact_rubles=Decimal("15000.00"),
+                impact_rubles=15000.0,
                 resolved=False,
             )
         )
-        norm_liters = (work_hours * eq.fuel_rate_hour).quantize(Decimal("0.01"))
+        norm_liters = round(work_hours * eq.fuel_rate_hour, 2)
         db.add(
             FuelAuditLog(
                 branch_id=payload.branch_id,
@@ -368,7 +367,7 @@ async def submit_shift_report(db: AsyncSession, payload: ShiftReportCreate) -> S
                 doc_date=payload.date,
                 norm_liters=norm_liters,
                 fact_liters=payload.fuel_liters_added,
-                deviation_rub=max(Decimal("0.00"), (payload.fuel_liters_added - norm_liters) * Decimal("65.00")),
+                deviation_rub=max(0.00, (payload.fuel_liters_added - norm_liters) * 65.0),
                 driver_notified=True,
                 driver_reported=False,
             )
@@ -435,10 +434,10 @@ async def moderate_shift_report(
         shift.work_hours = payload.work_hours
         eq.current_hours += delta_h
         eq.month_hours += delta_h
-        eq.revenue_month += (delta_h * eq.hourly_rate).quantize(Decimal("0.01"))
-        eq.next_maintenance_in_hours = max(Decimal("0.0"), eq.next_maintenance_in_hours - delta_h)
+        eq.revenue_month += round(delta_h * eq.hourly_rate, 2)
+        eq.next_maintenance_in_hours = max(0.0, eq.next_maintenance_in_hours - delta_h)
         if shift.work_hours > 0:
-            shift.fuel_hourly_calculated = (shift.fuel_liters_added / shift.work_hours).quantize(Decimal("0.01"))
+            shift.fuel_hourly_calculated = round(shift.fuel_liters_added / shift.work_hours, 2)
 
     if payload.operator_name is not None:
         shift.operator_name = payload.operator_name
@@ -447,7 +446,7 @@ async def moderate_shift_report(
     if payload.fuel_liters_added is not None:
         shift.fuel_liters_added = payload.fuel_liters_added
         if shift.work_hours > 0:
-            shift.fuel_hourly_calculated = (shift.fuel_liters_added / shift.work_hours).quantize(Decimal("0.01"))
+            shift.fuel_hourly_calculated = round(shift.fuel_liters_added / shift.work_hours, 2)
     if payload.calculated_salary is not None:
         if eq:
             eq.driver_salary_month += payload.calculated_salary - shift.calculated_salary

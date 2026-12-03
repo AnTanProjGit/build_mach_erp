@@ -1,5 +1,4 @@
 import uuid
-from decimal import Decimal
 from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -43,7 +42,7 @@ async def list_service_schedules(
     res: List[ServiceScheduleResponse] = []
     for s in rows:
         eq = eq_map.get(s.equipment_id)
-        remaining = max(Decimal("0.0"), s.next_service_hours - eq.current_hours) if eq else None
+        remaining = max(0.0, s.next_service_hours - eq.current_hours) if eq else None
         res.append(
             ServiceScheduleResponse(
                 id=str(s.id),
@@ -102,7 +101,7 @@ async def upsert_service_schedule(
         )
         db.add(sched)
 
-    eq.next_maintenance_in_hours = max(Decimal("0.0"), next_hours - eq.current_hours)
+    eq.next_maintenance_in_hours = max(0.0, next_hours - eq.current_hours)
     await db.commit()
     await db.refresh(sched)
     return ServiceScheduleResponse(
@@ -112,7 +111,7 @@ async def upsert_service_schedule(
         equipment_name=eq.name,
         inventory_number=eq.inventory_number,
         current_hours=eq.current_hours,
-        remaining_hours=max(Decimal("0.0"), sched.next_service_hours - eq.current_hours),
+        remaining_hours=max(0.0, sched.next_service_hours - eq.current_hours),
         interval_hours=sched.interval_hours,
         last_service_hours=sched.last_service_hours,
         next_service_hours=sched.next_service_hours,
@@ -201,7 +200,7 @@ async def create_maintenance_log(
     if not eq:
         raise HTTPException(status_code=422, detail="Техника не найдена на указанном участке")
 
-    parts_sum = sum((p.total_cost_rub for p in payload.spare_parts), Decimal("0.00"))
+    parts_sum = sum((p.total_cost_rub for p in payload.spare_parts), 0.00)
     parts_cost = payload.parts_cost if payload.parts_cost > 0 else parts_sum
 
     log_row = MaintenanceLog(
@@ -244,7 +243,7 @@ async def create_maintenance_log(
             )
         )
 
-    eq.repair_cost_month += (parts_cost + payload.labor_cost).quantize(Decimal("0.01"))
+    eq.repair_cost_month += round(parts_cost + payload.labor_cost, 2)
     eq.downtime_hours_month += payload.downtime_hours
     if payload.maintenance_type == "scheduled_to":
         sched = (
@@ -253,9 +252,9 @@ async def create_maintenance_log(
         if sched:
             sched.last_service_hours = payload.engine_hours_at_service
             sched.next_service_hours = payload.engine_hours_at_service + sched.interval_hours
-            eq.next_maintenance_in_hours = max(Decimal("0.0"), sched.next_service_hours - eq.current_hours)
+            eq.next_maintenance_in_hours = max(0.0, sched.next_service_hours - eq.current_hours)
         else:
-            eq.next_maintenance_in_hours = Decimal("250.0")
+            eq.next_maintenance_in_hours = 250.0
 
     await db.commit()
     await db.refresh(log_row)

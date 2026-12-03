@@ -1,5 +1,4 @@
 import re
-from decimal import Decimal
 from typing import Dict, Iterable, List, Optional
 
 from sqlalchemy import select
@@ -45,7 +44,7 @@ def serialize_branch(branch: Branch) -> FleetBranchResponse:
         default1CSubject=df.default_1c_subject.value if df else "ooo_specialtech",
     )
     overheads_dto: List[BranchFixedOverheadItem] = []
-    total_rub = Decimal("0.00")
+    total_rub = 0.00
     for item in branch.fixed_overheads or []:
         details_dto = [
             BranchOverheadDetailRow(
@@ -56,7 +55,7 @@ def serialize_branch(branch: Branch) -> FleetBranchResponse:
             )
             for d in (item.details or [])
         ]
-        amt = sum((d.amount_rub for d in details_dto), Decimal("0.00")) if details_dto else item.monthly_amount_rub
+        amt = sum((d.amount_rub for d in details_dto), 0.00) if details_dto else item.monthly_amount_rub
         if not item.hidden:
             total_rub += amt
         overheads_dto.append(
