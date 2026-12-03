@@ -28,6 +28,19 @@ import { ExcelExchangeModal } from './components/ExcelExchangeModal';
 import { ClosingDocsModal, ClosingModalTarget } from './components/ClosingDocsModal';
 import { StatusNotificationSettingsModal } from './components/StatusNotificationSettingsModal';
 
+// ── PWA Service Worker Registration ──────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then((registration) => {
+        console.log('SW registered:', registration.scope);
+      })
+      .catch((registrationError) => {
+        console.log('SW registration failed:', registrationError);
+      });
+  });
+}
+
 import {
   AccountingSubjectId,
   AnomalyAlert,
@@ -143,6 +156,19 @@ export default function App() {
     useState<StatusNotificationSettings>(DEFAULT_STATUS_NOTIFICATION_SETTINGS);
   const [statusNotifications, setStatusNotifications] = useState<StatusNotificationItem[]>([]);
   const [shiftReports, setShiftReports] = useState<ShiftReport[]>([]);
+
+  // Listen for dashboard refresh events
+  useEffect(() => {
+    const handleRefresh = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail?.shiftReports) {
+        setShiftReports(detail.shiftReports);
+      }
+    };
+    window.addEventListener('dashboard:refresh', handleRefresh);
+    return () => window.removeEventListener('dashboard:refresh', handleRefresh);
+  }, []);
+
   const [anomalies, setAnomalies] = useState<AnomalyAlert[]>([]);
   const [docs, setDocs] = useState<KnowledgeDoc[]>([]);
   const [legalDocuments, setLegalDocuments] = useState<LegalDocument[]>([]);

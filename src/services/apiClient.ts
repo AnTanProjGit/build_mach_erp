@@ -349,6 +349,11 @@ export const fastApiClient = {
       body: payload,
     }),
 
+  getLastShiftForEquipment: (equipmentId: string, branchId?: string) =>
+    apiRequest<{ lastShift?: ShiftReport }>('/timesheets/shifts/last-for-equipment', {
+      params: { equipment_id: equipmentId, branch_id: branchId || null },
+    }),
+
   ocrShift: (equipmentType: string, imageBase64?: string) =>
     apiRequest<{
       success: boolean;

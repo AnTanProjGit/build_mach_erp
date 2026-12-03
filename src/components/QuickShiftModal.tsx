@@ -117,8 +117,8 @@ export const QuickShiftModal: React.FC<QuickShiftModalProps> = ({
   const [relocationHours, setRelocationHours] = useState(0);
   const [relocationManualOverride, setRelocationManualOverride] = useState(false);
 
-  const [startHours, setStartHours] = useState(equipmentList[0]?.currentHours || 5420);
-  const [endHours, setEndHours] = useState((equipmentList[0]?.currentHours || 5420) + 10);
+  const [startHours, setStartHours] = useState<number | null>(equipmentList[0]?.currentHours || null);
+  const [endHours, setEndHours] = useState<number | null>(null);
   const [downtimeHours, setDowntimeHours] = useState(0);
   const [downtimeReason, setDowntimeReason] = useState('');
   const [mileageKm, setMileageKm] = useState(0);
@@ -170,13 +170,41 @@ export const QuickShiftModal: React.FC<QuickShiftModalProps> = ({
     if (scopedList.length > 0 && !scopedList.some(e => e.id === selectedEqId)) {
       const first = scopedList[0];
       setSelectedEqId(first.id);
-      setStartHours(first.currentHours);
-      setEndHours(first.currentHours + 10);
+      // Загружаем предыдущую смену для автозаполнения
+      loadLastShiftForEquipment(first.id, branchIdForEq);
       if (first.assignedSite) setSiteName(first.assignedSite);
       const second = scopedList.find(e => e.id !== first.id) || first;
       setPaymentTargetEqId(second.id);
     }
   }, [equipmentList, selectedEqId, selectedBranchId, activeBranch, isOpen, embedded]);
+
+  // Загрузка предыдущей смены для автозаполнения startHours из endHours
+  const loadLastShiftForEquipment = async (eqId: string, brId?: string) => {
+    try {
+      const lastShift = await fastApiClient.getLastShiftForEquipment(eqId, brId);
+      if (lastShift && lastShift.lastShift && lastShift.lastShift.endHours !== null && lastShift.lastShift.endHours !== undefined) {
+        // Если техника работала — подставляем endHours предыдущей смены как startHours
+        setStartHours(lastShift.lastShift.endHours);
+        setEndHours(null); // endHours остаётся пустым для ввода
+      } else {
+        // Если техника не работала — данные остаются последними актуальными
+        // startHours и endHours остаются null (пустые поля)
+        setStartHours(null);
+        setEndHours(null);
+      }
+    } catch {
+      // Если ошибка — оставляем пустые поля
+      setStartHours(null);
+      setEndHours(null);
+    }
+  };
+
+  // При смене даты — загружаем предыдущую смену для автозаполнения startHours
+  useEffect(() => {
+    if (!selectedEqId || !isOpen) return;
+    const branchIdForEq = activeBranch?.id || selectedBranchId;
+    loadLastShiftForEquipment(selectedEqId, branchIdForEq);
+  }, [selectedEqId, shiftDate, selectedBranchId, activeBranch, isOpen]);
 
   // Auto-calculate relocation when shiftStartTime or workStartTime changes unless overridden manually
   useEffect(() => {
@@ -272,7 +300,8 @@ export const QuickShiftModal: React.FC<QuickShiftModalProps> = ({
   const otherEquipmentOptions = sameBranchEquipment.filter(e => e.id !== selectedEqId);
   const targetEquipment = otherEquipmentOptions.find(e => e.id === paymentTargetEqId);
 
-  const workHours = Math.max(0, endHours - startHours);
+  // Вычисляем рабочие часы ТОЛЬКО если оба значения введены
+  const workHours = (startHours !== null && endHours !== null) ? Math.max(0, endHours - startHours) : 0;
   const effectiveFuelForOwnMachine = paymentCategory === 'fuel_for_equipment' ? 0 : fuelLiters;
   const fuelHourly = workHours > 0 ? effectiveFuelForOwnMachine / workHours : 0;
   const standardFuelRate = selectedEquipment?.fuelRateHour || 17;
@@ -281,7 +310,7 @@ export const QuickShiftModal: React.FC<QuickShiftModalProps> = ({
 
   // Validation rules (non-blocking: creates Alert + logs date + notifies driver)
   const validationErrors: string[] = [];
-  if (endHours < startHours) {
+  if (startHours !== null && endHours !== null && endHours < startHours) {
     validationErrors.push('Отрицательная наработка: конечные моточасы меньше начальных.');
   }
   if (workHours > 24) {
@@ -309,18 +338,24 @@ export const QuickShiftModal: React.FC<QuickShiftModalProps> = ({
     try {
       const data = await fastApiClient.ocrShift(selectedEquipment?.type || 'excavator');
       if (data.success && data.extractedData) {
-        setStartHours(data.extractedData.detectedStartHours);
-        setEndHours(data.extractedData.detectedEndHours);
-        setFuelLiters(data.extractedData.estimatedFuelConsumptionLiters);
-        setPaymentAmountRub(Math.round(data.extractedData.estimatedFuelConsumptionLiters * 65));
+        const ed = data.extractedData;
+        // Только реальные данные от OCR — никаких фейков
+        if (ed.detectedStartHours !== null && ed.detectedStartHours !== undefined) {
+          setStartHours(ed.detectedStartHours);
+        }
+        if (ed.detectedEndHours !== null && ed.detectedEndHours !== undefined) {
+          setEndHours(ed.detectedEndHours);
+        }
+        if (ed.estimatedFuelConsumptionLiters !== null && ed.estimatedFuelConsumptionLiters !== undefined) {
+          setFuelLiters(ed.estimatedFuelConsumptionLiters);
+          setPaymentAmountRub(Math.round(ed.estimatedFuelConsumptionLiters * 65));
+        }
         setPhotoVerified(true);
       }
     } catch {
-      setEndHours(startHours + 10);
-      const estFuel = Math.round(10 * standardFuelRate);
-      setFuelLiters(estFuel);
-      setPaymentAmountRub(estFuel * 65);
-      setPhotoVerified(true);
+      // При ошибке OCR — оставляем поля пустыми для ручного ввода
+      setStartHours(null);
+      setEndHours(null);
     } finally {
       setIsScanning(false);
     }
@@ -531,8 +566,8 @@ export const QuickShiftModal: React.FC<QuickShiftModalProps> = ({
                 setCardLast4Override('');
                 const eq = sameBranchEquipment.find(item => item.id === nextId) || equipmentList.find(item => item.id === nextId);
                 if (eq) {
-                  setStartHours(eq.currentHours);
-                  setEndHours(eq.currentHours + 10);
+                  // Загружаем предыдущую смену для автозаполнения
+                  loadLastShiftForEquipment(nextId, eq.branchId);
                   if (eq.assignedSite) setSiteName(eq.assignedSite);
                   if (!activeBranch && eq.branchId) setSelectedBranchId(eq.branchId);
                 }
@@ -845,8 +880,9 @@ export const QuickShiftModal: React.FC<QuickShiftModalProps> = ({
               <input
                 type="number"
                 step="0.1"
-                value={startHours}
-                onChange={(e) => setStartHours(parseFloat(e.target.value) || 0)}
+                value={startHours ?? ''}
+                onChange={(e) => setStartHours(e.target.value === '' ? null : parseFloat(e.target.value) || 0)}
+                placeholder="Введите вручную"
                 className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 font-mono focus:outline-none focus:border-amber-500"
                 required
               />
@@ -856,8 +892,9 @@ export const QuickShiftModal: React.FC<QuickShiftModalProps> = ({
               <input
                 type="number"
                 step="0.1"
-                value={endHours}
-                onChange={(e) => setEndHours(parseFloat(e.target.value) || 0)}
+                value={endHours ?? ''}
+                onChange={(e) => setEndHours(e.target.value === '' ? null : parseFloat(e.target.value) || 0)}
+                placeholder="Введите вручную"
                 className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 font-mono focus:outline-none focus:border-amber-500"
                 required
               />
@@ -865,7 +902,7 @@ export const QuickShiftModal: React.FC<QuickShiftModalProps> = ({
             <div>
               <label className="block font-medium text-slate-300 mb-1">Итого часов</label>
               <div className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-amber-400 font-mono font-bold">
-                {workHours.toFixed(1)} ч{relocationHours > 0 ? ` (+${relocationHours} перегон)` : ''}
+                {workHours > 0 ? `${workHours.toFixed(1)} ч` : '—'}{relocationHours > 0 ? ` (+${relocationHours} перегон)` : ''}
               </div>
             </div>
           </div>
@@ -1181,10 +1218,10 @@ export const QuickShiftModal: React.FC<QuickShiftModalProps> = ({
                 <div className="text-slate-100 font-mono">
                   смена {shiftStartTime} · объект {workStartTime}—{workEndTime} · перегон {relocationHours} ч
                 </div>
-                <div className="text-slate-400">Моточасы / ГСМ:</div>
-                <div className="text-slate-100 font-mono">
-                  {startHours} → {endHours} ({workHours.toFixed(1)} ч) · {fuelLiters} л
-                </div>
+                  <div className="text-slate-400">Моточасы / ГСМ:</div>
+                  <div className="text-slate-100 font-mono">
+                    {startHours ?? '—'} → {endHours ?? '—'} ({workHours > 0 ? `${workHours.toFixed(1)} ч` : '—'}) · {fuelLiters ?? '—'} л
+                  </div>
                 <div className="text-slate-400">Платежи (корп. карта):</div>
                 <div className="text-slate-100">
                   {PAYMENT_CATEGORY_LABELS[paymentCategory]} — {paymentAmountRub.toLocaleString()} ₽

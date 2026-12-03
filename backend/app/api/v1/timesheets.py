@@ -104,4 +104,34 @@ async def ocr_hour_meter(
     payload: OcrMeterRequest,
     _user: User = Depends(get_current_user),
 ) -> dict:
-    return {"success": True, "extractedData": run_ocr_meter_estimate(payload.equipment_type)}
+    # Загружаем OCR модель при первом запросе
+    from app.services.ai_service import load_ocr_model, run_ocr_meter_estimate as _ocr
+    load_ocr_model()  # Загружаем если ещё не загружена
+    return {
+        "success": True,
+        "extractedData": _ocr(payload.equipment_type, payload.image_base64 if hasattr(payload, 'image_base64') else None),
+    }
+
+
+@router.get("/shifts/last-for-equipment")
+async def get_last_shift_for_equipment(
+    equipment_id: str = Query(..., description="ID техники"),
+    branch_id: Optional[str] = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> Optional[dict]:
+    """
+    Получить последнюю смену для техники.
+    Используется для автозаполнения startHours из endHours предыдущей смены.
+    """
+    scoped = enforce_branch_scope(current_user, branch_id)
+    stmt = select(ShiftReport).where(ShiftReport.equipment_id == equipment_id)
+    if scoped and scoped != "all":
+        stmt = stmt.where(ShiftReport.branch_id == scoped)
+    stmt = stmt.order_by(ShiftReport.doc_date.desc()).limit(1)
+    row = (await db.execute(stmt)).scalar_one_or_none()
+    if not row:
+        return None
+    eq_rows = (await db.execute(select(Equipment))).scalars().all()
+    eq_map = {e.id: e.name for e in eq_rows}
+    return serialize_shift(row, eq_map.get(row.equipment_id, ""))
