@@ -1,0 +1,111 @@
+"""convert numeric to float8
+
+Revision ID: 0001_float
+Revises: 
+Create Date: 2026-12-04
+"""
+from alembic import op
+import sqlalchemy as sa
+
+revision = "0001_float"
+down_revision = None
+branch_labels = None
+depends_on = None
+
+TABLES_COLUMNS = [
+    ("fleet", "equipment", [
+        "purchase_price", "current_value", "current_hours", "month_hours",
+        "mileage_km_month", "hourly_rate", "fuel_rate_hour", "fuel_cost_month",
+        "driver_salary_month", "repair_cost_month", "transport_cost_month",
+        "subcontract_cost_month", "overheads_allocated", "revenue_month",
+        "downtime_hours_month", "next_maintenance_in_hours",
+    ]),
+    ("fleet", "equipment_tariffs", [
+        "hourly_rate_rub", "shift_rate_rub", "fuel_norm_l_hour",
+    ]),
+    ("fleet", "equipment_telemetry_daily", [
+        "can_engine_hours", "gps_mileage_km", "dut_fuel_consumed_l",
+        "dut_fuel_drained_l",
+    ]),
+    ("erp", "contracts", ["amount_rub", "dispute_amount_rub"]),
+    ("erp", "legal_disputes", ["claim_amount_rub"]),
+    ("erp", "rental_orders", [
+        "actual_hours", "closed_volume_hours", "hourly_rate",
+        "paid_amount", "total_amount",
+    ]),
+    ("erp", "cost_allocations_monthly", [
+        "revenue_rub", "fuel_cost_rub", "driver_salary_rub",
+        "repair_cost_rub", "transport_cost_rub", "subcontract_cost_rub",
+        "overheads_allocated_rub",
+    ]),
+    ("crm", "deals", [
+        "hourly_rate_agreed", "estimated_amount", "debt_amount",
+        "paid_amount", "closed_shift_hours_total", "closed_volume_hours",
+    ]),
+    ("crm", "deal_shift_logs", ["hours"]),
+    ("forms", "shift_reports", [
+        "relocation_hours", "start_hours", "end_hours", "work_hours",
+        "downtime_hours", "mileage_km", "fuel_liters_added",
+        "fuel_hourly_calculated", "payment_amount_rub",
+        "subcontract_cost_rub", "calculated_salary",
+    ]),
+    ("forms", "waybills", [
+        "odometer_start_km", "odometer_end_km", "fuel_start_l",
+        "fuel_refueled_l", "fuel_end_l",
+    ]),
+    ("forms", "closing_documents", [
+        "quantity", "rate_rub", "total_amount_rub", "vat_amount_rub",
+        "paid_amount_rub",
+    ]),
+    ("forms", "work_act_items", ["quantity", "rate_rub", "line_amount_rub"]),
+    ("driver", "driver_timesheet_days", ["worked_hours"]),
+    ("driver", "driver_cards", ["monthly_limit_rub"]),
+    ("driver", "driver_card_transactions", ["liters", "amount_rub"]),
+    ("driver", "driver_payroll_monthly", [
+        "total_hours", "accrued_salary_rub", "card_balance_rub",
+        "fuel_discrepancy_rub",
+    ]),
+    ("branch", "branch_fixed_overheads", ["monthly_amount_rub"]),
+    ("branch", "branch_overhead_details", ["amount_rub"]),
+    ("branch", "branch_period_ledgers", ["planned_revenue_rub"]),
+    ("maintenance", "service_schedules", [
+        "interval_hours", "last_service_hours", "next_service_hours",
+        "warning_threshold_hours",
+    ]),
+    ("maintenance", "maintenance_logs", [
+        "engine_hours_at_service", "parts_cost", "labor_cost",
+        "downtime_hours",
+    ]),
+    ("maintenance", "spare_parts_usage", ["quantity", "total_cost_rub"]),
+    ("customer", "clients", ["credit_limit", "current_debt"]),
+    ("customer", "construction_sites", ["geo_lat", "geo_lng"]),
+    ("customer", "client_balances_monthly", [
+        "opening_debt_rub", "accrued_rub", "paid_rub", "closing_debt_rub",
+    ]),
+    ("audit", "anomaly_alerts", ["impact_rubles"]),
+    ("audit", "fuel_audit_logs", [
+        "norm_liters", "fact_liters", "deviation_rub",
+    ]),
+    ("subrent", "subrent_contracts", ["hourly_cost_rub"]),
+    ("subrent", "subrent_equipment", [
+        "purchase_hourly_rate_rub", "target_margin_delta_rub",
+    ]),
+    ("subrent", "subrent_shifts", ["worked_hours", "subcontract_cost_rub"]),
+    ("subrent", "subrent_settlements", ["accrued_rub", "paid_rub"]),
+]
+
+
+def upgrade():
+    for schema, table, columns in TABLES_COLUMNS:
+        for col in columns:
+            op.execute(
+                f"ALTER TABLE {schema}.{table} ALTER COLUMN {col} TYPE DOUBLE PRECISION"
+            )
+
+
+def downgrade():
+    for schema, table, columns in TABLES_COLUMNS:
+        for col in columns:
+            op.execute(
+                f"ALTER TABLE {schema}.{table} ALTER COLUMN {col} TYPE NUMERIC(14, 2)"
+            )
