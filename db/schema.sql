@@ -1323,7 +1323,7 @@ SELECT
     e.overheads_allocated,
     (e.revenue_month - (e.fuel_cost_month + e.driver_salary_month + e.repair_cost_month + e.transport_cost_month + e.subcontract_cost_month) - e.overheads_allocated) AS operating_profit_month,
     CASE WHEN e.revenue_month > 0
-         THEN ROUND(((e.revenue_month - (e.fuel_cost_month + e.driver_salary_month + e.repair_cost_month + e.transport_cost_month + e.subcontract_cost_month) - e.overheads_allocated) / e.revenue_month) * 100, 1)
+          THEN ROUND(((e.revenue_month - (e.fuel_cost_month + e.driver_salary_month + e.repair_cost_month + e.transport_cost_month + e.subcontract_cost_month) - e.overheads_allocated) / e.revenue_month * 100)::numeric, 1)
          ELSE 0 END AS margin_percent
 FROM fleet.equipment e
 JOIN branch.branches b ON b.id = e.branch_id;

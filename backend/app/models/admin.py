@@ -12,7 +12,7 @@ from app.models.enums import SystemRoleEnum
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = {"schema": "meta"}
+    __table_args__ = {"schema": "system_meta"}
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     branch_id: Mapped[Optional[str]] = mapped_column(String(64), ForeignKey("branch.branches.id"))
@@ -31,7 +31,7 @@ class User(Base):
 
 class RoleAccessPolicy(Base):
     __tablename__ = "role_access_policies"
-    __table_args__ = {"schema": "meta"}
+    __table_args__ = {"schema": "system_meta"}
 
     role_code: Mapped[SystemRoleEnum] = mapped_column(
         PgEnum(SystemRoleEnum, name="system_role_enum", create_type=False), primary_key=True
@@ -45,7 +45,7 @@ class RoleAccessPolicy(Base):
 
 class SystemAdminConfigModel(Base):
     __tablename__ = "system_admin_config"
-    __table_args__ = {"schema": "meta"}
+    __table_args__ = {"schema": "system_meta"}
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
     tables_config: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
@@ -58,7 +58,7 @@ class SystemAdminConfigModel(Base):
 
 class TableRegistry(Base):
     __tablename__ = "table_registry"
-    __table_args__ = {"schema": "meta"}
+    __table_args__ = {"schema": "system_meta"}
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     schema_name: Mapped[str] = mapped_column(String(32), nullable=False)

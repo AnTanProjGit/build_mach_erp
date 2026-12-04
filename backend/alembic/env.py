@@ -22,7 +22,7 @@ def include_name(name, type_, parent_names):
     if type_ == "schema":
         return name in {
             "branch", "customer", "fleet", "maintenance", "driver", "subrent",
-            "crm", "erp", "forms", "audit", "rag", "meta",
+            "crm", "erp", "forms", "audit", "rag", "system_meta",
         }
     return True
 
