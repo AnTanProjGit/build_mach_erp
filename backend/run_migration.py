@@ -1,4 +1,17 @@
-"""Direct migration: DECIMAL -> DOUBLE PRECISION
+# ==============================================================================
+# DEPRECATED — DO NOT USE
+# ==============================================================================
+# This script is a duplicate of the Alembic migration:
+#   backend/alembic/versions/0001_float_migration.py
+#
+# Use Alembic instead:
+#   cd backend && alembic upgrade head
+#
+# This file is kept only as a last-resort fallback. It will be removed
+# after the Alembic migration has been verified on production.
+# ==============================================================================
+
+"""Direct migration: DECIMAL -> DOUBLE PRECISION (DEPRECATED)
 
 Executes ALTER TABLE directly to avoid Alembic async view dependency issues.
 """

@@ -104,8 +104,9 @@ def upgrade():
 
 
 def downgrade():
-    for schema, table, columns in TABLES_COLUMNS:
-        for col in columns:
-            op.execute(
-                f"ALTER TABLE {schema}.{table} ALTER COLUMN {col} TYPE NUMERIC(14, 2)"
-            )
+    """No-op: columns are already DOUBLE PRECISION.
+    
+    Downgrade is intentionally a no-op because the migration removes NUMERIC
+    entirely. There is no NUMERIC type to restore.
+    """
+    pass

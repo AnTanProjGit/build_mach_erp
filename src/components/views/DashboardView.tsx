@@ -56,7 +56,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onResolveAnomaly,
   onSelectBranch
 }) => {
-  // Aggregate real-time totals ( defensively parse numbers — API may return Decimal as string)
+  // Aggregate real-time totals
   const totalRevenue = equipmentList.reduce((sum, e) => sum + (Number(e.revenueMonth) || 0), 0);
   const totalDirectCosts = equipmentList.reduce((sum, e) => 
     sum + (Number(e.fuelCostMonth) || 0) + (Number(e.driverSalaryMonth) || 0) + (Number(e.repairCostMonth) || 0) + (Number(e.transportCostMonth) || 0) + (Number(e.subcontractCostMonth) || 0), 0

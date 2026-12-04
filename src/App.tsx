@@ -229,7 +229,7 @@ export default function App() {
     });
   }, []);
 
-  // Normalize numeric fields — API may return Decimal as string
+  // Normalize numeric fields
   const normalizeEquipment = (eq: any): Equipment => ({
     ...eq,
     purchasePrice: Number(eq.purchasePrice) || 0,
